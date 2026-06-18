@@ -61,4 +61,4 @@ Chain strategy: pending
 
 - [x] 6.1 `openspec/config.yaml`: set `strict_tdd: true` + `apply.test_command: "php artisan test"` + `verify.test_command: "php artisan test"` (Scenario: Pest is the runner and strict_tdd is on).
 - [x] 6.2 Run `php artisan test`; assert green; walk every proposal Success Criteria checkbox.
-- [ ] 6.3 `git add -A` + initial scaffold commit (work-unit commit; orchestrator handles PR — do NOT open PR here).
+- [x] 6.3 `git add -A` + initial scaffold commit (work-unit commit; orchestrator handles PR — do NOT open PR here).
