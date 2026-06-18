@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\FormStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 #[Fillable(['user_id', 'title', 'description', 'status', 'validation_rules', 'opens_at', 'closes_at', 'max_responses'])]
 class Form extends Model
@@ -44,6 +46,91 @@ class Form extends Model
     public function fields(): HasMany
     {
         return $this->hasMany(FormField::class)->orderBy('sort_order');
+    }
+
+    /**
+     * The responses submitted to this form.
+     */
+    public function responses(): HasMany
+    {
+        return $this->hasMany(Response::class);
+    }
+
+    /**
+     * Restrict the query to published forms.
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('status', FormStatus::Published->value);
+    }
+
+    /**
+     * Whether this form may move to the given status following the reversible
+     * lifecycle graph (design decision #2):
+     * draft -> published, published <-> paused, published -> closed,
+     * closed -> published. The `closed` status is NOT terminal.
+     */
+    public function canTransitionTo(FormStatus $target): bool
+    {
+        return match ([$this->status, $target]) {
+            [FormStatus::Draft, FormStatus::Published],
+            [FormStatus::Published, FormStatus::Paused],
+            [FormStatus::Paused, FormStatus::Published],
+            [FormStatus::Published, FormStatus::Closed],
+            [FormStatus::Closed, FormStatus::Published] => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Publish the form. Rejected when the current status cannot move to
+     * published (guards against invalid transitions and no-op republish) or
+     * when the form has zero fields (guard rail, design decision #4).
+     */
+    public function publish(): void
+    {
+        $this->guardTransitionTo(FormStatus::Published, 'published');
+
+        if ($this->fields()->count() === 0) {
+            throw new RuntimeException('A form with zero fields cannot be published.');
+        }
+
+        $this->status = FormStatus::Published;
+        $this->save();
+    }
+
+    /**
+     * Pause a published form.
+     */
+    public function pause(): void
+    {
+        $this->guardTransitionTo(FormStatus::Paused, 'paused');
+
+        $this->status = FormStatus::Paused;
+        $this->save();
+    }
+
+    /**
+     * Close a published form. `closed` is re-openable via {@see publish()}.
+     */
+    public function close(): void
+    {
+        $this->guardTransitionTo(FormStatus::Closed, 'closed');
+
+        $this->status = FormStatus::Closed;
+        $this->save();
+    }
+
+    /**
+     * Throw unless this form may move to the given target status.
+     */
+    private function guardTransitionTo(FormStatus $target, string $verb): void
+    {
+        if (! $this->canTransitionTo($target)) {
+            throw new RuntimeException(
+                'A form cannot be '.$verb.' from its current status ('.$this->status->value.').'
+            );
+        }
     }
 
     /**

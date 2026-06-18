@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\FormFieldType;
+use App\Enums\FormStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,10 @@ class FormField extends Model
      * Auto-generate a key from the label when none is provided, and guarantee
      * uniqueness within the parent form by appending a random suffix on
      * collision.
+     *
+     * The `deleting` event implements the Fase 2 guard rail (design decision
+     * #4): when the last field of a published form is removed, the form auto-
+     * transitions to `paused` so a published form can never be empty.
      */
     protected static function booted(): void
     {
@@ -28,6 +33,24 @@ class FormField extends Model
             }
 
             $field->key = $field->resolveUniqueKey($field->key);
+        });
+
+        static::deleting(function (FormField $field) {
+            $form = $field->form()->first();
+
+            if ($form === null) {
+                return;
+            }
+
+            if ($form->status !== FormStatus::Published) {
+                return;
+            }
+
+            // The deleting event fires before the row is removed, so the count
+            // still includes this field: a count of 1 means it is the last one.
+            if ($form->fields()->count() === 1) {
+                $form->pause();
+            }
         });
     }
 
