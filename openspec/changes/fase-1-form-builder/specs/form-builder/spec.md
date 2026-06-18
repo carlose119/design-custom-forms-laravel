@@ -1,0 +1,215 @@
+# Form Builder Specification
+
+## Purpose
+
+Creator-owned typed-field forms via a Filament v5 Form Resource scoped by `user_id`. Public rendering and responses are Fase 2+.
+
+## Requirements
+
+### Requirement: Form Model & Ownership
+
+Forms MUST be owned by a creator (`user_id`) with `title`, `description`, `status`, `slug`, timestamps; no title, no persist.
+
+#### Scenario: Persisted with owner
+
+- GIVEN an authenticated creator
+- WHEN a titled form is created
+- THEN it persists with `user_id` set
+
+#### Scenario: Titleless rejected
+
+- GIVEN an authenticated creator
+- WHEN a form lacks a title
+- THEN persistence is rejected
+
+### Requirement: Slug Generation
+
+A 20-char random slug MUST be generated on create (RNF-14), unique with retry, immutable.
+
+#### Scenario: Auto-generated
+
+- GIVEN a new form
+- WHEN it persists
+- THEN a 20-char random slug is stored
+
+#### Scenario: Collision retried
+
+- GIVEN a form with slug S
+- WHEN a new form gets S
+- THEN it retries until unique
+
+### Requirement: Status Lifecycle (Fase 1)
+
+`status` supports `draft|published|paused|closed`; Fase 1 uses only `draft`; no publish/pause/close.
+
+#### Scenario: Defaults to draft
+
+- GIVEN a new form
+- WHEN it persists
+- THEN status is `draft`
+
+#### Scenario: Publish unavailable
+
+- GIVEN a Fase 1 creator
+- WHEN viewing actions
+- THEN publish/pause/close are absent
+
+### Requirement: Forward-Looking Columns
+
+`forms` MUST have nullable `validation_rules` (JSON), `opens_at`, `closes_at`, `max_responses`; inert in Fase 1.
+
+#### Scenario: Nullable and inert
+
+- GIVEN the migration ran
+- WHEN a form is created
+- THEN the columns are nullable and unused
+
+### Requirement: FormField Model
+
+Fields belong to a form with `type`, `label`, `key`, `help_text`, `is_required`, `options` (JSON), `sort_order`, `form_id`; no label, no persist.
+
+#### Scenario: Persisted with parent
+
+- GIVEN an existing form
+- WHEN a labeled field is added
+- THEN it persists with `form_id` set
+
+#### Scenario: Labelless rejected
+
+- GIVEN an existing form
+- WHEN a field lacks a label
+- THEN persistence is rejected
+
+### Requirement: MVP Field Types
+
+Exactly 8 types as a backed enum: text, textarea, email, number, radio, checkbox, select, date.
+
+#### Scenario: Each creatable
+
+- GIVEN the 8 types
+- WHEN each is created
+- THEN each persists correctly
+
+#### Scenario: Invalid rejected
+
+- GIVEN a form
+- WHEN an unsupported type is used
+- THEN persistence is rejected
+
+### Requirement: Conditional Options
+
+`options` applies only to radio/checkbox/select; the editor SHOULD hide for other types.
+
+#### Scenario: Visible for select
+
+- GIVEN a `select` field
+- WHEN the builder renders
+- THEN the options editor shows
+
+#### Scenario: Hidden for text
+
+- GIVEN a `text` field
+- WHEN the builder renders
+- THEN the options editor hides
+
+### Requirement: Field Ordering
+
+Order is preserved via `sort_order`; the builder allows reordering.
+
+#### Scenario: Reorder persists
+
+- GIVEN fields F1, F2
+- WHEN reordered to F2, F1
+- THEN `sort_order` reflects it
+
+### Requirement: 50-Field Cap
+
+A form holds at most 50 fields.
+
+#### Scenario: 50th accepted
+
+- GIVEN 49 fields
+- WHEN a 50th is added
+- THEN it persists
+
+#### Scenario: 51st rejected
+
+- GIVEN 50 fields
+- WHEN a 51st is added
+- THEN it is rejected
+
+### Requirement: Form Resource CRUD (Scoped)
+
+List/Create/Edit/View scoped by `user_id` (RNF-13); create sets owner; no cross-creator access.
+
+#### Scenario: Lists own only
+
+- GIVEN creators A and B
+- WHEN A lists forms
+- THEN only A's show
+
+#### Scenario: Cross-creator denied
+
+- GIVEN A and B's form
+- WHEN A targets B's form
+- THEN access is denied (403/404)
+
+#### Scenario: Create sets owner
+
+- GIVEN an authenticated creator
+- WHEN they create a form
+- THEN `user_id` is set
+
+### Requirement: Duplicate Form
+
+Duplicate replicates a Form and its fields with a new `id`, new slug, `status = draft`; original unaffected.
+
+#### Scenario: Copy with new slug
+
+- GIVEN a form with fields
+- WHEN duplicated
+- THEN a new form gets a fresh slug and `draft`
+
+#### Scenario: Fields match
+
+- GIVEN N fields
+- WHEN duplicated
+- THEN the copy has N matching fields; original unchanged
+
+### Requirement: Delete Form (Cascade)
+
+Delete cascades FormFields; other forms' fields remain.
+
+#### Scenario: Cascades fields
+
+- GIVEN forms F and G with fields
+- WHEN F is deleted
+- THEN F's fields go; G's remain
+
+### Requirement: Repeater Field Builder
+
+Create/Edit uses a repeater for add, reorder, edit, delete inline.
+
+#### Scenario: Add
+
+- GIVEN a form in edit
+- WHEN a row is added
+- THEN it persists on save
+
+#### Scenario: Reorder
+
+- GIVEN repeater rows
+- WHEN dragged to reorder
+- THEN order persists on save
+
+#### Scenario: Delete
+
+- GIVEN a repeater row
+- WHEN removed
+- THEN the field is deleted on save
+
+#### Scenario: Edit inline
+
+- GIVEN a repeater row
+- WHEN edited inline
+- THEN changes persist on save
