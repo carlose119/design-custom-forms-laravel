@@ -38,3 +38,21 @@ it('can be instantiated from its string value (cast round-trip)', function () {
     expect(FormFieldType::from('select'))->toBe(FormFieldType::Select)
         ->and(FormFieldType::from('date'))->toBe(FormFieldType::Date);
 });
+
+it('resolves whether a type value supports options from its string value', function (string $value, bool $supportsOptions) {
+    expect(FormFieldType::hasOptionsFromValue($value))->toBe($supportsOptions);
+})->with([
+    'text' => ['text', false],
+    'textarea' => ['textarea', false],
+    'email' => ['email', false],
+    'number' => ['number', false],
+    'radio' => ['radio', true],
+    'checkbox' => ['checkbox', true],
+    'select' => ['select', true],
+    'date' => ['date', false],
+]);
+
+it('returns false for an unknown or null type value', function () {
+    expect(FormFieldType::hasOptionsFromValue(null))->toBeFalse()
+        ->and(FormFieldType::hasOptionsFromValue('bogus'))->toBeFalse();
+});

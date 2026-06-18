@@ -26,4 +26,27 @@ enum FormFieldType: string
     {
         return in_array($this, [self::Radio, self::Checkbox, self::Select], true);
     }
+
+    /**
+     * Resolve whether a given type value carries an options payload.
+     *
+     * Used by the Repeater's conditional-options editor visibility. The Repeater
+     * state may hold either a raw selected string (e.g. 'select') or a hydrated
+     * FormFieldType instance (the Select component casts via EnumStateCast), so
+     * both representations are accepted. Returns false for null or unknown
+     * values so the options editor never renders for invalid or unselected
+     * types.
+     */
+    public static function hasOptionsFromValue(string | FormFieldType | null $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        if ($value instanceof self) {
+            return $value->hasOptions();
+        }
+
+        return self::tryFrom($value)?->hasOptions() ?? false;
+    }
 }
