@@ -42,13 +42,21 @@ The Filament admin panel MUST be served at `/admin`. The public front MUST be se
 
 ### Requirement: Placeholder Dashboard
 
-The system MUST show a "My Forms" empty-state dashboard widget or page to authenticated creators on panel landing.
+The system MUST show authenticated creators a "My Forms" view on panel landing that lists the creator's managed forms via the Form Resource. When the creator has no forms, the Form Resource empty state MUST be shown. A standalone placeholder widget MUST NOT be rendered once the Form Resource exists.
 
-#### Scenario: Verified creator sees empty My Forms
+(Previously: a placeholder "My Forms" empty-state widget/page was shown to authenticated creators with no managed forms.)
 
-- GIVEN a verified creator logged into the panel
+#### Scenario: Verified creator sees the Form Resource list
+
+- GIVEN a verified creator logged into the panel with one or more forms
 - WHEN they land on the panel dashboard
-- THEN a "My Forms" empty-state widget/page is shown with no forms
+- THEN the Form Resource list of managed forms is shown
+
+#### Scenario: Empty state shown when creator has no forms
+
+- GIVEN a verified creator with zero forms
+- WHEN they land on the panel dashboard
+- THEN the Form Resource empty state is shown, not a placeholder widget
 
 #### Scenario: Unauthenticated dashboard access redirected
 
