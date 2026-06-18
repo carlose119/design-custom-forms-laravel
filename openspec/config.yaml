@@ -1,0 +1,71 @@
+# OpenSpec configuration — design-custom-forms-laravel
+# Bootstrap artifact produced by sdd-init. Generated technical artifacts are in English.
+schema: spec-driven
+project: design-custom-forms-laravel
+artifact_store: openspec
+persistence_mode: openspec
+
+context: |
+  Greenfield SaaS: Dynamic Forms Builder (visual designer, public link, response collection).
+  Current state: NO application code yet (repo holds only PRD.md). Laravel is NOT scaffolded.
+  Planned stack: Laravel (PHP 8.x), FilamentPHP (creator admin panel), Livewire 3 (public
+  form front + realtime), MariaDB, Maatwebsite/Laravel-Excel (.xlsx export),
+  Laravel Breeze/Fortify (auth), Tailwind CSS + Vite (assets).
+  Two surfaces: private admin (Filament, auth + user_id scope) and public unauthenticated
+  forms (Livewire). Strict per-creator data isolation; public URLs use non-enumerable slugs.
+  Roadmap: Fase 0 = scaffold Laravel + Filament + Livewire + MariaDB + auth (later SDD change).
+
+strict_tdd: true
+# Fase 0 scaffold complete: Pest v4 is the test runner and strict_tdd is now enabled.
+
+testing:
+  detected: 2026-06-18
+  state: scaffolded
+  runner:
+    current: "php artisan test (Pest v4)"
+    planned: "php artisan test (PHPUnit; Pest optional)"
+  layers:
+    unit: { available: true, tool: "Pest v4", planned: "Pest v4" }
+    integration: { available: true, tool: "Pest v4", planned: "Pest v4" }
+    e2e: { available: false, tool: "—", planned: "Laravel Dusk (optional)" }
+  coverage:
+    available: false
+    command: "—"
+    planned: "php artisan test --coverage (Xdebug/PCOV)"
+  quality:
+    linter: { available: false, command: "—", planned: "Laravel Pint (PSR-12)" }
+    type_checker: { available: false, command: "—", planned: "PHPStan (optional)" }
+    formatter: { available: false, command: "—", planned: "Laravel Pint" }
+  revisit_after: "Fase 0 scaffold (Laravel project creation)"
+
+rules:
+  proposal:
+    guidelines:
+      - State current-vs-planned explicitly; this is greenfield until Fase 0 scaffold exists.
+      - Include a rollback plan for risky changes.
+  specs:
+    guidelines:
+      - Use Given/When/Then for scenarios.
+      - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY).
+  design:
+    guidelines:
+      - Document architecture decisions with rationale.
+      - Keep Filament (admin) and Livewire (public) surfaces separate; share Eloquent models and validation rules.
+      - Enforce user_id scoping on every creator-facing query; use non-enumerable slugs for public URLs.
+  tasks:
+    guidelines:
+      - Group by phase and align with the PRD roadmap (Fase 0-5, Post-MVP, V2).
+      - Use hierarchical numbering; keep tasks completable in one session.
+  apply:
+    guidelines:
+      - Follow Laravel + Filament + Livewire conventions once the app is scaffolded.
+      - Do NOT scaffold Laravel in an apply phase unless that is the change's explicit scope (Fase 0).
+    tdd: true
+    test_command: php artisan test
+  verify:
+    test_command: php artisan test
+    build_command: ""
+    coverage_threshold: 0
+  archive:
+    guidelines:
+      - Warn before merging destructive deltas.
