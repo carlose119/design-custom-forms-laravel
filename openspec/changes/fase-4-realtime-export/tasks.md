@@ -35,17 +35,17 @@ Excludes `config/excel.php` (published boilerplate) and `composer.lock` (auto-ge
 
 ## Phase 2: Export Action Wiring
 
-- [ ] 2.1 RED: write `tests/Feature/Filament/ExportActionTest.php` covering 200 + xlsx content-type + filename match (Scenario: "Filename follows convention") + bytes round-trip parse (RNF-61) + cross-creator denied (Scenario: "Non-owner cannot export") + both surfaces (Scenarios: "Owner exports from responses header", "Owner exports from Form Edit header").
-- [ ] 2.2 GREEN: add `exportResponsesAction(): Action` static factory to `app/Filament/Resources/FormResource.php` mirroring `publishAction()`; uses `Excel::download(new ResponseExport($record), "form-{$record->slug}-responses-".now()->format('Y-m-d').'.xlsx')`; `->authorize('view')`.
-- [ ] 2.3 GREEN: mount action in `app/Filament/Resources/FormResource/RelationManagers/ResponsesRelationManager.php` via `getHeaderActions()`.
-- [ ] 2.4 GREEN: mount action in `app/Filament/Resources/FormResource/Pages/EditForm.php` via `getHeaderActions()`.
-- [ ] 2.5 REFACTOR: extract filename builder if duplicated between mounts; re-run feature tests.
+- [x] 2.1 RED: write `tests/Feature/Filament/ExportActionTest.php` covering 200 + xlsx content-type + filename match (Scenario: "Filename follows convention") + bytes round-trip parse (RNF-61) + cross-creator denied (Scenario: "Non-owner cannot export") + both surfaces (Scenarios: "Owner exports from responses header", "Owner exports from Form Edit header").
+- [x] 2.2 GREEN: add `exportResponsesAction(): Action` static factory to `app/Filament/Resources/FormResource.php` mirroring `publishAction()`; uses `Excel::download(new ResponseExport($record), "form-{$record->slug}-responses-".now()->format('Y-m-d').'.xlsx')`; `->authorize('view')`.
+- [x] 2.3 GREEN: mount action in `app/Filament/Resources/FormResource/RelationManagers/ResponsesRelationManager.php` via `getHeaderActions()`.
+- [x] 2.4 GREEN: mount action in `app/Filament/Resources/FormResource/Pages/EditForm.php` via `getHeaderActions()`.
+- [x] 2.5 REFACTOR: extract filename builder if duplicated between mounts; re-run feature tests.
 
 ## Phase 3: Realtime Polling
 
-- [ ] 3.1 RED: write `tests/Feature/Filament/RealtimePollTest.php` asserting `wire:poll` directive with `10s` + `visible` present in rendered HTML (Scenario: "Poll active on responses table") and a new record appears on `->call('$refresh')` (Scenario: "New response appears without manual reload").
-- [ ] 3.2 GREEN: add `->poll('10s, .visible')` to the `Table` in `app/Filament/Resources/FormResource/RelationManagers/ResponsesRelationManager.php`.
-- [ ] 3.3 REFACTOR: confirm poll scope does not leak to other pages (Scenario: "Poll not active on other pages"); re-run feature tests.
+- [x] 3.1 RED: write `tests/Feature/Filament/RealtimePollTest.php` asserting `wire:poll` directive with `10s` + `visible` present in rendered HTML (Scenario: "Poll active on responses table") and a new record appears on `->call('$refresh')` (Scenario: "New response appears without manual reload").
+- [x] 3.2 GREEN: add `->poll('10s, .visible')` to the `Table` in `app/Filament/Resources/FormResource/RelationManagers/ResponsesRelationManager.php`.
+- [x] 3.3 REFACTOR: confirm poll scope does not leak to other pages (Scenario: "Poll not active on other pages"); re-run feature tests.
 
 ## Phase 4: Finalize
 

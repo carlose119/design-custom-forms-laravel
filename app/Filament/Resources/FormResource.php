@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
+use App\Exports\ResponseExport;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
@@ -25,6 +26,9 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Facades\Excel;
+
+use function Livewire\store;
 
 class FormResource extends Resource
 {
@@ -181,6 +185,52 @@ class FormResource extends Resource
             ->authorize('update')
             ->visible(fn (Form $record): bool => $record->status === FormStatus::Published)
             ->action(fn (Form $record) => $record->close());
+    }
+
+    /**
+     * Build the export filename using the form's slug and the current date
+     * (ISO Y-m-d) so files sort lexicographically. Centralized here so the
+     * two header mounts and the test all use the same builder.
+     */
+    public static function exportFilename(Form $form): string
+    {
+        return 'form-'.$form->slug.'-responses-'.now()->format('Y-m-d').'.xlsx';
+    }
+
+    /**
+     * Reusable export action: triggers a synchronous .xlsx download of the
+     * form's responses via {@see ResponseExport}. Authorized by the `view`
+     * ability so the cross-creator cascade (RNF-13) is reused — non-owners
+     * see a denied response and the file is never produced.
+     *
+     * The action generates the .xlsx in memory, captures the bytes, and
+     * pushes the `download` effect onto the Livewire component store so the
+     * browser initiates the download. We pre-capture because Livewire v4.3.1
+     * does not strip a `BinaryFileResponse` returned from an action — the
+     * `SupportFileDownloads` hook captures the download in the `download`
+     * effect but leaves the `BinaryFileResponse` in the method return, which
+     * fails JSON encoding on the Livewire response.
+     */
+    public static function exportResponsesAction(): Action
+    {
+        return Action::make('export')
+            ->label('Export to Excel')
+            ->icon('heroicon-o-arrow-down-tray')
+            ->authorize('view')
+            ->action(function (Form $record, Action $action) {
+                $filename = self::exportFilename($record);
+                $content = Excel::raw(new ResponseExport($record), \Maatwebsite\Excel\Excel::XLSX);
+
+                store($action->getLivewire())->set('download', [
+                    'name' => $filename,
+                    'content' => base64_encode($content),
+                    'contentType' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ]);
+
+                $action->getLivewire()->skipRender();
+
+                return null;
+            });
     }
 
     public static function getPages(): array

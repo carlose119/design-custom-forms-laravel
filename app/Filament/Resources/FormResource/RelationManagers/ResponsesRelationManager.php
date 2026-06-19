@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FormResource\RelationManagers;
 
+use App\Filament\Resources\FormResource;
 use App\Models\ResponseValue;
 use App\Support\ResponseValueFormatter;
 use Filament\Actions\ViewAction;
@@ -33,6 +34,14 @@ class ResponsesRelationManager extends RelationManager
             ])
             ->defaultSort('submitted_at', 'desc')
             ->defaultPaginationPageOption(25)
+            // Livewire poll: every 10s, only when the tab is visible
+            // (RNF-04 / realtime-responses capability). The value is
+            // interpolated directly into the directive so the
+            // `wire:poll.10s.visible` attribute is emitted.
+            ->poll('10s.visible')
+            ->headerActions([
+                FormResource::exportResponsesAction(),
+            ])
             ->recordActions([
                 ViewAction::make()
                     ->infolist(fn (Schema $schema): Schema => $schema->components([
