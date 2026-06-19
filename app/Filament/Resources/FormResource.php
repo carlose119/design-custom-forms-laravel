@@ -7,6 +7,7 @@ use App\Enums\FormStatus;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
+use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
 use App\Models\Form;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -29,7 +30,7 @@ class FormResource extends Resource
 {
     protected static ?string $model = Form::class;
 
-    protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-clipboard-document-list';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
 
     /**
      * Scope every resource query to the authenticated creator (RNF-13).
@@ -95,6 +96,9 @@ class FormResource extends Resource
                     ->sortable(),
                 TextColumn::make('status')
                     ->sortable(),
+                TextColumn::make('responses_count')
+                    ->counts('responses')
+                    ->label('Responses'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable(),
@@ -116,6 +120,20 @@ class FormResource extends Resource
                     }),
                 DeleteAction::make(),
             ]);
+    }
+
+    /**
+     * Relation managers rendered as tabs on the Edit page (Fase 3: per-form
+     * responses panel). The cross-creator isolation cascade flows from
+     * {@see getEloquentQuery()} to every record loaded by these managers.
+     *
+     * @return array<class-string>
+     */
+    public static function getRelations(): array
+    {
+        return [
+            ResponsesRelationManager::class,
+        ];
     }
 
     /**

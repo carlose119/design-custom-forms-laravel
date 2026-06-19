@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\FormStatus;
+use Database\Factories\FormFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ use RuntimeException;
 #[Fillable(['user_id', 'title', 'description', 'status', 'validation_rules', 'opens_at', 'closes_at', 'max_responses'])]
 class Form extends Model
 {
-    /** @use HasFactory<\Database\Factories\FormFactory> */
+    /** @use HasFactory<FormFactory> */
     use HasFactory;
 
     /**
@@ -140,7 +141,10 @@ class Form extends Model
     public function duplicate(): self
     {
         return DB::transaction(function () {
-            $copy = $this->replicate(['id', 'slug', 'created_at', 'updated_at']);
+            // `responses_count` is a virtual aggregate column added by the
+            // Form list's `withCount('responses')`; it is not a real attribute
+            // of the table and must be excluded from the copy.
+            $copy = $this->replicate(['id', 'slug', 'created_at', 'updated_at', 'responses_count']);
             $copy->status = FormStatus::Draft;
             $copy->save();
 
