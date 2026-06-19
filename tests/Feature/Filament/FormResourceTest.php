@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\FormStatus;
+use App\Filament\Resources\FormResource;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
@@ -173,15 +174,149 @@ it('rejects an unsupported field type (Invalid rejected)', function () {
     expect(Form::where('title', 'Bad type')->count())->toBe(0);
 });
 
-it('does not expose publish, pause or close actions (Publish unavailable)', function () {
+/*
+|--------------------------------------------------------------------------
+| Fase 2 — Status actions on the Form Resource (publish / pause / close)
+|--------------------------------------------------------------------------
+| The actions reuse the `update` ability and are gated by status. Publish
+| is also disabled when the form has zero fields; publishing a 0-field form
+| through the action is rejected.
+*/
+
+it('exposes a visible and enabled publish row action on a draft form with at least one field (Publish available with field guard)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->assertTableActionVisible('publish', record: $form)
+        ->assertTableActionEnabled('publish', record: $form)
+        ->assertTableActionHidden('pause', record: $form)
+        ->assertTableActionHidden('close', record: $form);
+});
+
+it('invokes Form::publish() when the publish row action is called', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->callTableAction('publish', $form)
+        ->assertHasNoTableActionErrors();
+
+    expect($form->fresh()->status)->toBe(FormStatus::Published);
+});
+
+it('disables the publish row action when the draft form has zero fields', function () {
     $creator = User::factory()->create();
     $form = Form::factory()->for($creator)->create();
 
     Livewire::actingAs($creator)
         ->test(ListForms::class)
-        ->assertTableActionExists('edit', record: $form)
-        ->assertTableActionExists('delete', record: $form)
-        ->assertTableActionDoesNotExist('publish', record: $form)
-        ->assertTableActionDoesNotExist('pause', record: $form)
-        ->assertTableActionDoesNotExist('close', record: $form);
+        ->assertTableActionVisible('publish', record: $form)
+        ->assertTableActionDisabled('publish', record: $form);
+});
+
+it('rejects the publish row action when the draft form has zero fields (Publish rejected with zero fields)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    // A 0-field form: the action is disabled (so the user cannot click it).
+    // Calling it through the framework is a no-op and the form stays draft.
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->callTableAction('publish', $form)
+        ->assertHasNoTableActionErrors();
+
+    expect($form->fresh()->status)->toBe(FormStatus::Draft);
+});
+
+it('exposes pause and close row actions on a published form and hides publish (Pause and re-publish; Close and re-open)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+    $form->publish();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->assertTableActionVisible('pause', record: $form)
+        ->assertTableActionVisible('close', record: $form)
+        ->assertTableActionHidden('publish', record: $form);
+});
+
+it('invokes Form::pause() when the pause row action is called', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+    $form->publish();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->callTableAction('pause', $form)
+        ->assertHasNoTableActionErrors();
+
+    expect($form->fresh()->status)->toBe(FormStatus::Paused);
+});
+
+it('invokes Form::close() when the close row action is called', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+    $form->publish();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->callTableAction('close', $form)
+        ->assertHasNoTableActionErrors();
+
+    expect($form->fresh()->status)->toBe(FormStatus::Closed);
+});
+
+it('hides pause and close row actions on a draft form (Invalid transition rejected)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->assertTableActionHidden('pause', record: $form)
+        ->assertTableActionHidden('close', record: $form);
+});
+
+it('hides publish/pause/close row actions on a form owned by another creator (reuses update ability)', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $form = Form::factory()->for($owner)->create();
+    FormField::factory()->for($form)->create();
+
+    // The table query is scoped to the authenticated creator, so cross-creator
+    // records are not present in the table; the policy is enforced at the
+    // action level via ->authorize('update'). We verify the action's
+    // authorization response is denied for non-owners and allowed for owners.
+    $this->actingAs($other);
+    expect(FormResource::publishAction()->record($form)->getAuthorizationResponse()->denied())->toBeTrue()
+        ->and(FormResource::pauseAction()->record($form)->getAuthorizationResponse()->denied())->toBeTrue()
+        ->and(FormResource::closeAction()->record($form)->getAuthorizationResponse()->denied())->toBeTrue();
+
+    $this->actingAs($owner);
+    expect(FormResource::publishAction()->record($form)->getAuthorizationResponse()->allowed())->toBeTrue()
+        ->and(FormResource::pauseAction()->record($form)->getAuthorizationResponse()->allowed())->toBeTrue()
+        ->and(FormResource::closeAction()->record($form)->getAuthorizationResponse()->allowed())->toBeTrue();
+});
+
+it('rejects the no-op publish row action on an already published form (No-op transition rejected)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+    FormField::factory()->for($form)->create();
+    $form->publish();
+
+    // The publish action is hidden for a form that is already published, so
+    // the no-op transition is impossible to trigger through the UI. The
+    // status stays `published` because the action is not available.
+    Livewire::actingAs($creator)
+        ->test(ListForms::class)
+        ->assertTableActionHidden('publish', record: $form);
+
+    expect($form->fresh()->status)->toBe(FormStatus::Published);
 });

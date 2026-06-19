@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\FormFieldType;
+use App\Enums\FormStatus;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
@@ -102,6 +103,9 @@ class FormResource extends Resource
             ->emptyStateHeading('No forms yet')
             ->recordActions([
                 EditAction::make(),
+                self::publishAction(),
+                self::pauseAction(),
+                self::closeAction(),
                 Action::make('duplicate')
                     ->label('Duplicate')
                     ->icon('heroicon-o-document-duplicate')
@@ -112,6 +116,53 @@ class FormResource extends Resource
                     }),
                 DeleteAction::make(),
             ]);
+    }
+
+    /**
+     * Reusable "publish" action: visible when the form is not already
+     * published, guarded against zero-field forms, and authorized via the
+     * `update` ability (design decision #3). Used as both a row action on
+     * the list and a header action on the edit page.
+     */
+    public static function publishAction(): Action
+    {
+        return Action::make('publish')
+            ->label('Publish')
+            ->icon('heroicon-o-rocket-launch')
+            ->color('success')
+            ->authorize('update')
+            ->visible(fn (Form $record): bool => $record->status !== FormStatus::Published)
+            ->disabled(fn (Form $record): bool => $record->fields()->count() === 0)
+            ->action(fn (Form $record) => $record->publish());
+    }
+
+    /**
+     * Reusable "pause" action: visible only when the form is published.
+     */
+    public static function pauseAction(): Action
+    {
+        return Action::make('pause')
+            ->label('Pause')
+            ->icon('heroicon-o-pause')
+            ->color('warning')
+            ->authorize('update')
+            ->visible(fn (Form $record): bool => $record->status === FormStatus::Published)
+            ->action(fn (Form $record) => $record->pause());
+    }
+
+    /**
+     * Reusable "close" action: visible only when the form is published.
+     * Re-openable via the publish action (see canTransitionTo).
+     */
+    public static function closeAction(): Action
+    {
+        return Action::make('close')
+            ->label('Close')
+            ->icon('heroicon-o-lock-closed')
+            ->color('gray')
+            ->authorize('update')
+            ->visible(fn (Form $record): bool => $record->status === FormStatus::Published)
+            ->action(fn (Form $record) => $record->close());
     }
 
     public static function getPages(): array

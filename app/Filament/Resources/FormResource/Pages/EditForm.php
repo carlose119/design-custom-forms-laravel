@@ -13,6 +13,9 @@ class EditForm extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            FormResource::publishAction(),
+            FormResource::pauseAction(),
+            FormResource::closeAction(),
             DeleteAction::make(),
         ];
     }
