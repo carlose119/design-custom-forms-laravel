@@ -20,7 +20,7 @@ use Livewire\Livewire;
 | - Non-Published Rejection -> "Paused/Closed/Draft show not available"
 | - Field Rendering         -> "Each type renders correct input" + ordering
 | - Dynamic Validation      -> email/required/options/checkbox array
-| - Response Persistence    -> "Valid submit creates response and values"
+| - Response Persistence    -> "Valid submit creates response and values" + "Rollback on value failure"
 | - Confirmation            -> "Confirmation shown on success"
 | - Rate Limiting           -> "Tenth allowed" + "Eleventh rejected" + "Limit resets"
 | - Metadata Capture        -> "IP and user agent stored"
@@ -310,4 +310,65 @@ it('allows a new submit after a minute has passed (Limit resets after a minute)'
         ->assertHasNoErrors();
 
     Carbon::setTestNow();
+});
+
+it('rolls back response and values when a value fails to persist mid-transaction (Rollback on value failure)', function () {
+    // The spec requires that a failure during the ResponseValue loop aborts
+    // the whole transaction: no Response row and no ResponseValue rows may
+    // remain. The component wraps persistence in DB::transaction() and does
+    // NOT catch arbitrary exceptions, so a forced throw inside the loop must
+    // surface to the caller and leave the database empty.
+    $form = Form::factory()->create();
+    $field1 = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'key' => 'first',
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $field2 = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'key' => 'second',
+        'is_required' => true,
+        'sort_order' => 2,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    // Hook the Eloquent creating event on ResponseValue to throw on the
+    // second insert. The first insert runs and would normally land a row in
+    // the transaction; the second insert aborts the transaction. We use a
+    // counter so we can assert that the first insert really fired (proving
+    // the failure is mid-loop, not before the loop started).
+    $calls = 0;
+    ResponseValue::creating(function () use (&$calls) {
+        $calls++;
+
+        if ($calls === 2) {
+            throw new \RuntimeException('forced persistence failure');
+        }
+    });
+
+    try {
+        // submit() has no try/catch, so the RuntimeException propagates out
+        // of the Livewire action and into the test.
+        expect(fn () => Livewire::test(PublicForm::class, ['slug' => $form->slug])
+            ->set("data.field_{$field1->id}", 'first-value')
+            ->set("data.field_{$field2->id}", 'second-value')
+            ->call('submit'))
+            ->toThrow(\RuntimeException::class);
+
+        // The creating listener fired exactly twice (first OK, second threw),
+        // proving the failure happened after the first insert was queued.
+        expect($calls)->toBe(2);
+
+        // The transaction rolled back: no Response row, no ResponseValue rows
+        // remain for this form (or for any other form).
+        expect(Response::where('form_id', $form->id)->count())->toBe(0)
+            ->and(ResponseValue::count())->toBe(0);
+    } finally {
+        // Model event listeners are class-static in Eloquent; flush them so
+        // the forced throw cannot leak into the next test in this process.
+        ResponseValue::flushEventListeners();
+    }
 });
