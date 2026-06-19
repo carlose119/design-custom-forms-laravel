@@ -49,6 +49,6 @@ Excludes `config/excel.php` (published boilerplate) and `composer.lock` (auto-ge
 
 ## Phase 4: Finalize
 
-- [ ] 4.1 Run full `php artisan test` (existing 190 + new); all green.
-- [ ] 4.2 Verify each proposal Success Criteria checkbox; mark green.
-- [ ] 4.3 Commit per `work-unit-commits` skill (one commit per work unit if chained).
+- [x] 4.1 Run full `php artisan test` (existing 197 + new); all green (208 / 602 assertions).
+- [x] 4.2 Verify each proposal Success Criteria checkbox; mark green.
+- [x] 4.3 Commit per `work-unit-commits` skill (one commit per work unit if chained).
