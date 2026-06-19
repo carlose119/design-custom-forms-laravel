@@ -50,12 +50,12 @@ Chain strategy: pending
 
 ## Phase 3: Public Form (PR 2)
 
-- [ ] 3.1 RED: `tests/Feature/Livewire/PublicFormTest.php` — render published/non-published/404, valid submit, invalid validation, rate-limit 11th+reset, confirmation, metadata capture (public-forms spec scenarios)
-- [ ] 3.2 Create `resources/views/layouts/public.blade.php` — Tailwind via Vite, `<livewire:scripts>`; extend existing layout pattern (NOT inline like home.blade.php)
-- [ ] 3.3 Create `app/Livewire/Public/PublicForm.php` — `mount($slug)` (404 if missing / not-available if status!=published), dynamic `form()` + `rules()` per type, `submit()` (validate + `RateLimiter::attempt` 10/min/IP/slug + `DB::transaction` persist Response+ResponseValues with checkbox=JSON + `$submitted=true`), conditional `render()`
-- [ ] 3.4 Create `resources/views/livewire/public/public-form.blade.php` — form + not-available + thank-you conditional, uses `layouts.public`
-- [ ] 3.5 Modify `routes/web.php` — `Route::get('/f/{slug}', PublicForm::class)` no auth
-- [ ] 3.6 GREEN: PublicFormTest passes
+- [x] 3.1 RED: `tests/Feature/Livewire/PublicFormTest.php` — render published/non-published/404, valid submit, invalid validation, rate-limit 11th+reset, confirmation, metadata capture (public-forms spec scenarios)
+- [x] 3.2 Create `resources/views/layouts/public.blade.php` — Tailwind via Vite, `<livewire:scripts>`; extend existing layout pattern (NOT inline like home.blade.php)
+- [x] 3.3 Create `app/Livewire/Public/PublicForm.php` — `mount($slug)` (404 if missing / not-available if status!=published), dynamic `form()` + `rules()` per type, `submit()` (validate + `RateLimiter::attempt` 10/min/IP/slug + `DB::transaction` persist Response+ResponseValues with checkbox=JSON + `$submitted=true`), conditional `render()`
+- [x] 3.4 Create `resources/views/livewire/public/public-form.blade.php` — form + not-available + thank-you conditional, uses `layouts.public`
+- [x] 3.5 Modify `routes/web.php` — `Route::get('/f/{slug}', PublicForm::class)` no auth
+- [x] 3.6 GREEN: PublicFormTest passes
 
 ## Phase 4: Finalize
 

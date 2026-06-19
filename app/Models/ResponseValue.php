@@ -13,6 +13,17 @@ class ResponseValue extends Model
     use HasFactory;
 
     /**
+     * The attributes that may be mass-assigned. The `value` column is handled
+     * by the setValueAttribute accessor below: arrays are JSON-encoded for
+     * checkbox selections, strings are stored verbatim.
+     */
+    protected $fillable = [
+        'response_id',
+        'form_field_id',
+        'value',
+    ];
+
+    /**
      * The response this value belongs to.
      */
     public function response(): BelongsTo
