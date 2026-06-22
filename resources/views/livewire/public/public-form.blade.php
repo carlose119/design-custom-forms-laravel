@@ -1,32 +1,33 @@
 <div>
     @if ($submitted)
-        <section data-testid="thank-you" class="bg-white shadow rounded-lg p-6 text-center">
-            <h1 class="text-2xl font-semibold text-gray-900">Thank you</h1>
-            <p class="mt-2 text-gray-700">Your response has been recorded.</p>
+        <section data-testid="thank-you" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
+            <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Thank you</h1>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">Your response has been recorded.</p>
         </section>
     @elseif ($notAvailable)
-        <section data-testid="not-available" class="bg-white shadow rounded-lg p-6 text-center">
-            <h1 class="text-2xl font-semibold text-gray-900">Form not available</h1>
-            <p class="mt-2 text-gray-700">This form is not currently accepting responses.</p>
+        <section data-testid="not-available" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
+            <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Form not available</h1>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">This form is not currently accepting responses.</p>
         </section>
     @else
-        <article class="bg-white shadow rounded-lg p-6 space-y-4">
+        <article class="bg-white shadow rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-6">
             <header>
-                <h1 class="text-2xl font-semibold text-gray-900">{{ $form->title }}</h1>
+                <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">{{ $form->title }}</h1>
                 @if ($form->description)
-                    <p class="mt-1 text-gray-700">{{ $form->description }}</p>
+                    <p class="mt-1 text-sm sm:text-base text-gray-700">{{ $form->description }}</p>
                 @endif
             </header>
 
-            <form wire:submit="submit" class="space-y-4">
+            <form wire:submit="submit" class="space-y-4 sm:space-y-6">
                 @foreach ($form->fields as $field)
                     @php $inputKey = "data.field_{$field->id}"; @endphp
 
                     <div class="space-y-1">
-                        <label for="field-{{ $field->id }}" class="block text-sm font-medium text-gray-900">
+                        <label for="field-{{ $field->id }}" class="block text-sm sm:text-base font-medium text-gray-900">
                             {{ $field->label }}
                             @if ($field->is_required)
                                 <span class="text-red-600" aria-hidden="true">*</span>
+                                <span class="sr-only">required</span>
                             @endif
                         </label>
 
@@ -40,7 +41,9 @@
                                     id="field-{{ $field->id }}"
                                     type="text"
                                     wire:model="{{ $inputKey }}"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 >
                                 @break
 
@@ -49,7 +52,9 @@
                                     id="field-{{ $field->id }}"
                                     wire:model="{{ $inputKey }}"
                                     rows="4"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 ></textarea>
                                 @break
 
@@ -58,7 +63,9 @@
                                     id="field-{{ $field->id }}"
                                     type="email"
                                     wire:model="{{ $inputKey }}"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 >
                                 @break
 
@@ -67,7 +74,9 @@
                                     id="field-{{ $field->id }}"
                                     type="number"
                                     wire:model="{{ $inputKey }}"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 >
                                 @break
 
@@ -76,7 +85,9 @@
                                     id="field-{{ $field->id }}"
                                     type="date"
                                     wire:model="{{ $inputKey }}"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 >
                                 @break
 
@@ -88,6 +99,8 @@
                                                 type="radio"
                                                 value="{{ $optKey }}"
                                                 wire:model="{{ $inputKey }}"
+                                                aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                                @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                                 class="text-indigo-600 focus:ring-indigo-500"
                                             >
                                             <span class="ml-2 text-sm text-gray-700">{{ $optLabel }}</span>
@@ -104,6 +117,8 @@
                                                 type="checkbox"
                                                 value="{{ $optKey }}"
                                                 wire:model="{{ $inputKey }}"
+                                                aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                                @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                                 class="rounded text-indigo-600 focus:ring-indigo-500"
                                             >
                                             <span class="ml-2 text-sm text-gray-700">{{ $optLabel }}</span>
@@ -116,7 +131,9 @@
                                 <select
                                     id="field-{{ $field->id }}"
                                     wire:model="{{ $inputKey }}"
-                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    aria-required="{{ $field->is_required ? 'true' : 'false' }}"
+                                    @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
+                                    class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                                 >
                                     <option value="">Select an option</option>
                                     @foreach (($field->options ?? []) as $optKey => $optLabel)
@@ -127,16 +144,19 @@
                         @endswitch
 
                         @error($inputKey)
-                            <p class="text-sm text-red-600">{{ $message }}</p>
+                            <p id="error-{{ $field->id }}" role="alert" class="text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
                 @endforeach
 
                 <button
                     type="submit"
-                    class="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                    wire:loading.attr="disabled"
+                    wire:target="submit"
+                    class="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm sm:text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    Submit
+                    <span wire:loading.remove wire:target="submit">Submit</span>
+                    <span wire:loading wire:target="submit">Submitting...</span>
                 </button>
             </form>
         </article>
