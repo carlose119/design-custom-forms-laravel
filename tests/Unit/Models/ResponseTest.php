@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FormFieldType;
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\Response;
@@ -50,7 +51,12 @@ it('casts submitted_at to a datetime (Response persisted with metadata)', functi
 
 it('has many response values ordered by creation (ResponseValue Model)', function () {
     $form = Form::factory()->create();
-    $field = FormField::factory()->for($form)->create();
+    // Pin the type to Text so the ResponseValue accessor never tries to
+    // json_decode plain string values. The factory randomizes `type` across
+    // all FormFieldType cases, and when it lands on Checkbox the
+    // getValueAttribute() accessor json_decodes the stored value, which
+    // returns null for non-JSON strings and breaks the order assertion.
+    $field = FormField::factory()->for($form)->create(['type' => FormFieldType::Text]);
 
     $response = new Response();
     $response->form_id = $form->id;
