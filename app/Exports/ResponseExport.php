@@ -3,8 +3,10 @@
 namespace App\Exports;
 
 use App\Models\Form;
+use App\Models\FormField;
 use App\Models\Response;
 use App\Support\ResponseValueFormatter;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -32,9 +34,9 @@ final class ResponseExport implements FromCollection, WithHeadings, WithMapping
      * Memoized ordered fields — loaded once, reused across headings()
      * and every map() call so the export does not N+1.
      *
-     * @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\FormField>|null
+     * @var Collection<int, FormField>|null
      */
-    private ?\Illuminate\Database\Eloquent\Collection $fieldsCache = null;
+    private ?Collection $fieldsCache = null;
 
     public function __construct(public Form $form) {}
 
@@ -112,9 +114,9 @@ final class ResponseExport implements FromCollection, WithHeadings, WithMapping
      * relationship itself enforces the order; the result is memoized so
      * headings() and every map() call share the same query — no N+1.
      *
-     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\FormField>
+     * @return Collection<int, FormField>
      */
-    private function orderedFields(): \Illuminate\Database\Eloquent\Collection
+    private function orderedFields(): Collection
     {
         return $this->fieldsCache ??= $this->form->fields()->get();
     }

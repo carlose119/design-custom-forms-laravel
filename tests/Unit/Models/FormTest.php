@@ -5,7 +5,6 @@ use App\Models\Form;
 use App\Models\FormField;
 use App\Models\Response;
 use App\Models\User;
-use Illuminate\Support\Str;
 
 it('belongs to a user and is persisted with the owner id (Persisted with owner)', function () {
     $user = User::factory()->create();
@@ -16,7 +15,7 @@ it('belongs to a user and is persisted with the owner id (Persisted with owner)'
 });
 
 it('rejects persistence when the title is missing (Titleless rejected)', function () {
-    $form = new Form();
+    $form = new Form;
     $form->user_id = User::factory()->create()->id;
     $form->title = null;
 

@@ -15,7 +15,7 @@ it('belongs to a form and is persisted with the parent id (Persisted with parent
 
 it('rejects persistence when the label is missing (Labelless rejected)', function () {
     $form = Form::factory()->create();
-    $field = new FormField();
+    $field = new FormField;
     $field->form_id = $form->id;
     $field->type = FormFieldType::Text;
     $field->label = null;

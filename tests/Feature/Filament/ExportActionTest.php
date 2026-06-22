@@ -1,6 +1,5 @@
 <?php
 
-use App\Exports\ResponseExport;
 use App\Filament\Resources\FormResource;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
@@ -119,7 +118,8 @@ it('produces a header-only xlsx when the form has no responses (Empty form)', fu
     $path = tempnam(sys_get_temp_dir(), 'xlsx-empty-').'.xlsx';
     file_put_contents($path, base64_decode($base64, true));
 
-    $capture = new class implements ToArray {
+    $capture = new class implements ToArray
+    {
         public array $rows = [];
 
         public function array(array $row): void
@@ -162,7 +162,8 @@ it('round-trips the downloaded bytes as a parseable .xlsx file (RNF-61)', functi
 
     // 2. Re-parsing via the package's loader yields a non-empty array of
     //    sheets, proving the file is structurally a readable spreadsheet.
-    $capture = new class implements ToArray {
+    $capture = new class implements ToArray
+    {
         public array $rows = [];
 
         public function array(array $row): void

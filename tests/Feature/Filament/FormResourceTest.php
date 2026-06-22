@@ -68,7 +68,7 @@ it('updates a form and its fields on edit, preserving the field id (Form Resourc
         ->fillForm([
             'title' => 'New title',
             'fields' => [
-                'record-' . $field->id => ['type' => 'email', 'label' => 'Email', 'is_required' => false],
+                'record-'.$field->id => ['type' => 'email', 'label' => 'Email', 'is_required' => false],
             ],
         ])
         ->call('save')

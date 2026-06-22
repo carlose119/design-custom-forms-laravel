@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Enums\FormFieldType;
+use Database\Factories\ResponseValueFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ResponseValue extends Model
 {
-    /** @use HasFactory<\Database\Factories\ResponseValueFactory> */
+    /** @use HasFactory<ResponseValueFactory> */
     use HasFactory;
 
     /**
@@ -62,7 +63,7 @@ class ResponseValue extends Model
      *
      * @return array<int|string, mixed>|string|null
      */
-    public function getValueAttribute(?string $value): array | string | null
+    public function getValueAttribute(?string $value): array|string|null
     {
         if ($value === null) {
             return null;
@@ -84,7 +85,7 @@ class ResponseValue extends Model
      *
      * @param  array<int|string, mixed>|string|null  $value
      */
-    public function setValueAttribute(array | string | null $value): void
+    public function setValueAttribute(array|string|null $value): void
     {
         if (is_array($value)) {
             $this->attributes['value'] = json_encode(array_values($value));

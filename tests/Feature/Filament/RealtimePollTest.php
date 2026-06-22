@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\FormResource\Pages\EditForm;
+use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
 use App\Models\Form;
 use App\Models\Response;
@@ -65,7 +66,7 @@ it('does not emit the poll directive on the Form list page (Poll not active on o
     Form::factory()->for($user)->create();
 
     $listHtml = Livewire::actingAs($user)
-        ->test(\App\Filament\Resources\FormResource\Pages\ListForms::class)
+        ->test(ListForms::class)
         ->html();
 
     // The Form list does not host the responses table; it must not carry the

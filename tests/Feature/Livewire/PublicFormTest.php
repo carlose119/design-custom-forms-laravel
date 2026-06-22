@@ -7,6 +7,7 @@ use App\Models\Form;
 use App\Models\FormField;
 use App\Models\Response;
 use App\Models\ResponseValue;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -232,7 +233,7 @@ it('shows a not-available view for a draft form (Draft shows not available)', fu
 
 it('returns 404 for a non-existent slug (Non-existent slug 404s)', function () {
     expect(fn () => Livewire::test(PublicForm::class, ['slug' => 'no-such-form']))
-        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->toThrow(ModelNotFoundException::class);
 });
 
 it('serves the public form at /f/{slug} without authentication (Published slug renders)', function () {
@@ -345,7 +346,7 @@ it('rolls back response and values when a value fails to persist mid-transaction
         $calls++;
 
         if ($calls === 2) {
-            throw new \RuntimeException('forced persistence failure');
+            throw new RuntimeException('forced persistence failure');
         }
     });
 
@@ -356,7 +357,7 @@ it('rolls back response and values when a value fails to persist mid-transaction
             ->set("data.field_{$field1->id}", 'first-value')
             ->set("data.field_{$field2->id}", 'second-value')
             ->call('submit'))
-            ->toThrow(\RuntimeException::class);
+            ->toThrow(RuntimeException::class);
 
         // The creating listener fired exactly twice (first OK, second threw),
         // proving the failure happened after the first insert was queued.

@@ -37,7 +37,7 @@ enum FormFieldType: string
      * values so the options editor never renders for invalid or unselected
      * types.
      */
-    public static function hasOptionsFromValue(string | FormFieldType | null $value): bool
+    public static function hasOptionsFromValue(string|FormFieldType|null $value): bool
     {
         if ($value === null) {
             return false;

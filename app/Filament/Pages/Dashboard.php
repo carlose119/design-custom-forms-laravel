@@ -6,8 +6,8 @@ use App\Filament\Resources\FormResource;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
-use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
 /**

@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 it('belongs to a form and is persisted with the form id (Response Model)', function () {
     $form = Form::factory()->create();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
@@ -22,7 +22,7 @@ it('belongs to a form and is persisted with the form id (Response Model)', funct
 it('casts metadata to an array and persists IP and user agent (Response persisted with metadata; Metadata persists IP and user agent)', function () {
     $form = Form::factory()->create();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->metadata = ['ip' => '203.0.113.7', 'user_agent' => 'Mozilla/5.0 TestBrowser'];
@@ -38,7 +38,7 @@ it('casts submitted_at to a datetime (Response persisted with metadata)', functi
     $form = Form::factory()->create();
     $when = now();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = $when;
     $response->save();
@@ -58,18 +58,18 @@ it('has many response values ordered by creation (ResponseValue Model)', functio
     // returns null for non-JSON strings and breaks the order assertion.
     $field = FormField::factory()->for($form)->create(['type' => FormFieldType::Text]);
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $first = new ResponseValue();
+    $first = new ResponseValue;
     $first->response_id = $response->id;
     $first->form_field_id = $field->id;
     $first->value = 'first';
     $first->save();
 
-    $second = new ResponseValue();
+    $second = new ResponseValue;
     $second->response_id = $response->id;
     $second->form_field_id = $field->id;
     $second->value = 'second';
@@ -85,7 +85,7 @@ it('has many response values ordered by creation (ResponseValue Model)', functio
 it('allows a null metadata and submitted_at to persist', function () {
     $form = Form::factory()->create();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->save();
 

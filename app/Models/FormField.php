@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
+use Database\Factories\FormFieldFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 #[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'sort_order'])]
 class FormField extends Model
 {
-    /** @use HasFactory<\Database\Factories\FormFieldFactory> */
+    /** @use HasFactory<FormFieldFactory> */
     use HasFactory;
 
     /**

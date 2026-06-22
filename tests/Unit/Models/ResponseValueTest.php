@@ -10,12 +10,12 @@ it('belongs to a response and a form field and is persisted with both ids (Value
     $form = Form::factory()->create();
     $field = FormField::factory()->for($form)->create();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $value = new ResponseValue();
+    $value = new ResponseValue;
     $value->response_id = $response->id;
     $value->form_field_id = $field->id;
     $value->value = 'an answer';
@@ -31,12 +31,12 @@ it('stores a text value as a plain string and round-trips it', function () {
     $form = Form::factory()->create();
     $field = FormField::factory()->for($form)->create(['type' => FormFieldType::Text]);
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $value = new ResponseValue();
+    $value = new ResponseValue;
     $value->response_id = $response->id;
     $value->form_field_id = $field->id;
     $value->value = 'plain text answer';
@@ -52,12 +52,12 @@ it('stores a checkbox value as a JSON array string and round-trips to the same a
     $form = Form::factory()->create();
     $field = FormField::factory()->for($form)->create(['type' => FormFieldType::Checkbox]);
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $value = new ResponseValue();
+    $value = new ResponseValue;
     $value->response_id = $response->id;
     $value->form_field_id = $field->id;
     $value->value = ['A', 'B'];
@@ -73,12 +73,12 @@ it('round-trips a checkbox value with a single selected option', function () {
     $form = Form::factory()->create();
     $field = FormField::factory()->for($form)->create(['type' => FormFieldType::Checkbox]);
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $value = new ResponseValue();
+    $value = new ResponseValue;
     $value->response_id = $response->id;
     $value->form_field_id = $field->id;
     $value->value = ['only'];
@@ -91,12 +91,12 @@ it('allows a null value to persist', function () {
     $form = Form::factory()->create();
     $field = FormField::factory()->for($form)->create();
 
-    $response = new Response();
+    $response = new Response;
     $response->form_id = $form->id;
     $response->submitted_at = now();
     $response->save();
 
-    $value = new ResponseValue();
+    $value = new ResponseValue;
     $value->response_id = $response->id;
     $value->form_field_id = $field->id;
     $value->value = null;

@@ -48,8 +48,8 @@ it('persists the repeater order via sort_order (Reorder)', function () {
         ->test(EditForm::class, ['record' => $form->getKey()])
         ->set('data.title', $form->title)
         ->set('data.fields', [
-            'record-' . $second->id => $fieldData($second),
-            'record-' . $first->id => $fieldData($first),
+            'record-'.$second->id => $fieldData($second),
+            'record-'.$first->id => $fieldData($first),
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -72,7 +72,7 @@ it('edits an existing field inline and persists the change (Edit inline)', funct
         ->fillForm([
             'title' => $form->title,
             'fields' => [
-                'record-' . $field->id => ['type' => 'text', 'label' => 'New', 'is_required' => true],
+                'record-'.$field->id => ['type' => 'text', 'label' => 'New', 'is_required' => true],
             ],
         ])
         ->call('save')
@@ -103,7 +103,7 @@ it('deletes a field by removing it from the repeater (Delete)', function () {
         ->test(EditForm::class, ['record' => $form->getKey()])
         ->set('data.title', $form->title)
         ->set('data.fields', [
-            'record-' . $keep->id => $keepData,
+            'record-'.$keep->id => $keepData,
         ])
         ->call('save')
         ->assertHasNoFormErrors();
