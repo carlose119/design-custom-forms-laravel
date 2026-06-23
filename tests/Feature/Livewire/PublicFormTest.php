@@ -568,3 +568,159 @@ it('keeps only one Response persisted when two submits race to fill a max_respon
     expect(Response::where('form_id', $form->id)->count())->toBe(1)
         ->and($form->fresh()->status)->toBe(FormStatus::Closed);
 });
+
+/*
+|--------------------------------------------------------------------------
+| V1.1 — Per-Field Validation Rules on the public form
+|--------------------------------------------------------------------------
+| The public form must enforce the per-field rules surfaced by
+| FormField::getValidationRules(). Each rule family is tested through
+| the Livewire submit path: invalid input is rejected, valid input is
+| accepted. Fields without validation_rules behave exactly as before
+| (no extra enforcement).
+*/
+
+it('rejects a text submission shorter than min_length (Text min_length violation rejected)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'validation_rules' => ['min_length' => 3],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'ab')
+        ->call('submit')
+        ->assertHasErrors(["data.field_{$field->id}"]);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('rejects a text submission longer than max_length (Text max_length violation rejected)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'validation_rules' => ['max_length' => 5],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'abcdef')
+        ->call('submit')
+        ->assertHasErrors(["data.field_{$field->id}"]);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('rejects a number submission below min_value (Number min_value violation rejected)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Number,
+        'is_required' => true,
+        'validation_rules' => ['min_value' => 0],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", -1)
+        ->call('submit')
+        ->assertHasErrors(["data.field_{$field->id}"]);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('rejects a number submission above max_value (Number max_value violation rejected)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Number,
+        'is_required' => true,
+        'validation_rules' => ['max_value' => 100],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 150)
+        ->call('submit')
+        ->assertHasErrors(["data.field_{$field->id}"]);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('rejects a text submission that does not match the pattern (Pattern violation rejected)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'validation_rules' => ['pattern' => '^[a-z]+$'],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'ABC')
+        ->call('submit')
+        ->assertHasErrors(["data.field_{$field->id}"]);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('accepts a text submission that matches all configured rules (Valid within rules accepted)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'validation_rules' => [
+            'min_length' => 3,
+            'max_length' => 100,
+            'pattern' => '^[a-z]+$',
+        ],
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'abc')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(1);
+});
+
+it('does not enforce any per-field rules when validation_rules is null (No rules => no extra enforcement)', function () {
+    $form = Form::factory()->create();
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'validation_rules' => null,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    // Any value passes the type base (string); no min/max/pattern overlay.
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'hello world')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(1);
+});

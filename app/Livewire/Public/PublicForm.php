@@ -223,46 +223,41 @@ class PublicForm extends Component
     }
 
     /**
-     * Build the rules for a single field, combining the type-specific base
-     * rule with the required-or-nullable prefix.
+     * Build the rules for a single field, combining the required-or-nullable
+     * prefix with the field's type base rule and every applicable overlay
+     * from `validation_rules` (delegated to {@see \App\Models\FormField::getValidationRules()}).
+     *
+     * The checkbox type keeps its per-value closure: that constraint is not
+     * expressible through the model method, which would otherwise need to
+     * accept a closure dependency and lose its pure-function shape.
      *
      * @return array<int, mixed>
      */
     private function rulesFor($field): array
     {
-        $options = $field->options ?? [];
-        $optionKeys = array_keys($options);
-
-        $base = match ($field->type) {
-            FormFieldType::Text, FormFieldType::Textarea => ['string'],
-            FormFieldType::Email => ['email'],
-            FormFieldType::Number => ['numeric'],
-            FormFieldType::Date => ['date'],
-            FormFieldType::Radio, FormFieldType::Select => [
-                Rule::in($optionKeys),
-            ],
-            FormFieldType::Checkbox => [
-                'array',
-                // Each selected value must be a known option key.
-                function (string $attribute, mixed $value, \Closure $fail) use ($optionKeys): void {
-                    if (! is_array($value)) {
-                        return;
-                    }
-                    foreach ($value as $v) {
-                        if (! in_array($v, $optionKeys, true)) {
-                            $fail('The selected option is invalid.');
-                        }
-                    }
-                },
-            ],
-            default => ['string'],
-        };
-
         $prefix = $field->is_required ? 'required' : 'nullable';
 
-        // The first rule in the chain is the required/nullable modifier; the
-        // rest are the type-specific rules.
-        return array_merge([$prefix], $base);
+        $rules = [$prefix, ...$field->getValidationRules()];
+
+        if ($field->type === FormFieldType::Checkbox) {
+            $optionKeys = array_keys($field->options ?? []);
+
+            // Each selected value must be a known option key. This is added
+            // AFTER the model method's base (`array`) and overlay rules so it
+            // runs in the same order the original inline implementation did.
+            $rules[] = function (string $attribute, mixed $value, \Closure $fail) use ($optionKeys): void {
+                if (! is_array($value)) {
+                    return;
+                }
+                foreach ($value as $v) {
+                    if (! in_array($v, $optionKeys, true)) {
+                        $fail('The selected option is invalid.');
+                    }
+                }
+            };
+        }
+
+        return $rules;
     }
 
     /**
