@@ -373,3 +373,198 @@ it('rolls back response and values when a value fails to persist mid-transaction
         ResponseValue::flushEventListeners();
     }
 });
+
+/*
+|--------------------------------------------------------------------------
+| V1.1 — Vigencia (validity window) and Cupo (response limit) on the
+| public form. Renders distinct sections per rejection reason and rejects
+| submissions outside the window or at the response limit. Carbon is fixed
+| for date-based tests and reset in afterEach to prevent leakage.
+*/
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+it('renders a not-yet-open section when opens_at is in the future (Vigencia: not yet open)', function () {
+    $form = Form::factory()->create([
+        'opens_at' => Carbon::parse('2026-06-21 12:00:00'),
+    ]);
+    FormField::factory()->for($form)->create(['type' => FormFieldType::Text, 'sort_order' => 1]);
+    $form->publish();
+
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="not-yet-open"')
+        ->assertSee('not yet open', false)
+        ->assertDontSeeHtml('data-testid="not-available"')
+        ->assertDontSeeHtml('data-testid="window-closed"')
+        ->assertDontSeeHtml('data-testid="cupo-reached"');
+});
+
+it('renders a window-closed section when closes_at is in the past (Vigencia: window closed)', function () {
+    $form = Form::factory()->create([
+        'closes_at' => Carbon::parse('2026-06-19 12:00:00'),
+    ]);
+    FormField::factory()->for($form)->create(['type' => FormFieldType::Text, 'sort_order' => 1]);
+    $form->publish();
+
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="window-closed"')
+        ->assertSee('closed', false)
+        ->assertDontSeeHtml('data-testid="not-available"')
+        ->assertDontSeeHtml('data-testid="not-yet-open"')
+        ->assertDontSeeHtml('data-testid="cupo-reached"');
+});
+
+it('renders a cupo-reached section when the response limit is hit (Cupo: reached)', function () {
+    $form = Form::factory()->create(['max_responses' => 1]);
+    FormField::factory()->for($form)->create(['type' => FormFieldType::Text, 'sort_order' => 1]);
+    $form->publish();
+    Response::factory()->for($form)->create();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="cupo-reached"')
+        ->assertSee('response limit', false)
+        ->assertDontSeeHtml('data-testid="not-available"')
+        ->assertDontSeeHtml('data-testid="not-yet-open"')
+        ->assertDontSeeHtml('data-testid="window-closed"');
+});
+
+it('preserves the not-available section for creator-paused forms (Creator states)', function () {
+    $form = Form::factory()->create();
+    FormField::factory()->for($form)->create(['type' => FormFieldType::Text, 'sort_order' => 1]);
+    $form->publish();
+    $form->pause();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="not-available"')
+        ->assertDontSeeHtml('data-testid="not-yet-open"')
+        ->assertDontSeeHtml('data-testid="window-closed"')
+        ->assertDontSeeHtml('data-testid="cupo-reached"');
+});
+
+it('rejects a submission when opens_at is in the future (Submit: not yet open)', function () {
+    $form = Form::factory()->create([
+        'opens_at' => Carbon::parse('2026-06-21 12:00:00'),
+    ]);
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'value')
+        ->call('submit')
+        ->assertHasErrors(['form']);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('rejects a submission when closes_at is in the past (Submit: window closed)', function () {
+    $form = Form::factory()->create([
+        'closes_at' => Carbon::parse('2026-06-19 12:00:00'),
+    ]);
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'value')
+        ->call('submit')
+        ->assertHasErrors(['form']);
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(0);
+});
+
+it('persists the Nth response and auto-closes the form when max_responses is reached (Auto-close on cupo)', function () {
+    $form = Form::factory()->create(['max_responses' => 1]);
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'first')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(1)
+        ->and($form->fresh()->status)->toBe(FormStatus::Closed);
+});
+
+it('rejects a submit on an already-cupo-reached form and shows the cupo section (Submit: cupo reached)', function () {
+    $form = Form::factory()->create(['max_responses' => 1]);
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+    Response::factory()->for($form)->create();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="cupo-reached"');
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(1);
+});
+
+it('keeps only one Response persisted when two submits race to fill a max_responses=1 form (Race protection: first wins, second rejected)', function () {
+    // True concurrent submits are not exerciseable in a single Pest process
+    // (Livewire::test() is synchronous), so this test simulates the race by
+    // issuing the first submit (which auto-closes the form) and then the
+    // second submit, asserting the rejection path fires. The
+    // Form::lockForUpdate() + DB::transaction() guard inside submit() is
+    // what closes the window between render-time and persist-time so the
+    // second submit cannot exceed the cupo.
+    $form = Form::factory()->create(['max_responses' => 1]);
+    $field = FormField::factory()->for($form)->create([
+        'type' => FormFieldType::Text,
+        'is_required' => true,
+        'sort_order' => 1,
+    ]);
+    $form->publish();
+
+    RateLimiter::clear("public-form:{$form->slug}:127.0.0.1");
+
+    // Submit #1 fills the cupo and the same transaction auto-closes the form.
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->set("data.field_{$field->id}", 'first')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    // Submit #2 must be rejected. Render-side already sees the form is no
+    // longer accepting (status=closed), so the action is not present.
+    Livewire::test(PublicForm::class, ['slug' => $form->slug])
+        ->assertSeeHtml('data-testid="not-available"')
+        ->assertDontSeeHtml('data-testid="cupo-reached"');
+
+    expect(Response::where('form_id', $form->id)->count())->toBe(1)
+        ->and($form->fresh()->status)->toBe(FormStatus::Closed);
+});

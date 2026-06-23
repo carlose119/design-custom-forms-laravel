@@ -50,13 +50,55 @@ class PublicForm extends Component
     public bool $submitted = false;
 
     /**
+     * Vigencia/cupo availability reason for a published form. `null` when
+     * the form is currently open; one of `not_yet_open`, `window_closed`,
+     * `cupo_reached` otherwise. The non-published creator states use the
+     * legacy `notAvailable` flag and are NOT routed through this property.
+     */
+    public ?string $availabilityState = null;
+
+    /**
      * Bind the form by slug. Throws a ModelNotFoundException when the slug
-     * does not exist; the route layer translates that to a 404.
+     * does not exist; the route layer translates that to a 404. For a
+     * published form, compute the vigencia/cupo reason so the view can
+     * branch on the distinct reason and the submit() handler can re-check.
      */
     public function mount(string $slug): void
     {
         $this->slug = $slug;
         $this->form = Form::where('slug', $slug)->firstOrFail();
+        $this->refreshAvailabilityState();
+    }
+
+    /**
+     * Compute the vigencia/cupo reason from the bound form. `null` means
+     * the form is open for submission. Re-evaluated on every render via
+     * `render()` so it tracks the live state (e.g., auto-close after the
+     * Nth response that arrives on a sibling request).
+     */
+    public function refreshAvailabilityState(): void
+    {
+        if ($this->form === null || $this->form->status !== FormStatus::Published) {
+            $this->availabilityState = null;
+
+            return;
+        }
+
+        $validity = $this->form->validityState();
+
+        if ($validity === 'not_yet_open') {
+            $this->availabilityState = 'not_yet_open';
+
+            return;
+        }
+
+        if ($validity === 'window_closed') {
+            $this->availabilityState = 'window_closed';
+
+            return;
+        }
+
+        $this->availabilityState = $this->form->hasReachedCupo() ? 'cupo_reached' : null;
     }
 
     /**
@@ -84,7 +126,9 @@ class PublicForm extends Component
 
     /**
      * Persist the response transactionally, rate-limit by IP and slug, and
-     * flip the component into confirmation mode.
+     * flip the component into confirmation mode. The persistence path is
+     * guarded by a row-level lock on the form so two concurrent submits
+     * cannot both pass the cupo check and exceed the limit (RF-25 / V1.1).
      */
     public function submit(): void
     {
@@ -109,8 +153,20 @@ class PublicForm extends Component
         RateLimiter::hit($key, 60);
 
         DB::transaction(function (): void {
+            // Pessimistic lock on the form row: while this transaction
+            // holds the lock, concurrent submits targeting the same form
+            // block at the SELECT until the lock is released, so the
+            // cupo re-check below sees a consistent response count.
+            $form = Form::lockForUpdate()->find($this->form->id);
+
+            if (! $form->isOpenForSubmission()) {
+                throw ValidationException::withMessages([
+                    'form' => self::messageFor($form),
+                ]);
+            }
+
             $response = Response::create([
-                'form_id' => $this->form->id,
+                'form_id' => $form->id,
                 'submitted_at' => now(),
                 'metadata' => [
                     'ip' => request()->ip(),
@@ -118,7 +174,7 @@ class PublicForm extends Component
                 ],
             ]);
 
-            foreach ($this->form->fields as $field) {
+            foreach ($form->fields as $field) {
                 $key = "field_{$field->id}";
                 $value = $this->data[$key] ?? null;
 
@@ -130,9 +186,40 @@ class PublicForm extends Component
                     'value' => $value,
                 ]);
             }
+
+            // If this submission filled the cupo, transition the form to
+            // `closed` in the same transaction so sibling submits that
+            // were blocked on the lock see a closed form.
+            $form->refresh();
+            if ($form->max_responses !== null
+                && $form->responses()->count() >= $form->max_responses) {
+                $form->close();
+            }
         });
 
         $this->submitted = true;
+    }
+
+    /**
+     * Map a form's current state to the user-facing rejection message
+     * shown for the distinct reasons. The reason ordering matches the
+     * render branches in `refreshAvailabilityState()`.
+     */
+    private static function messageFor(Form $form): string
+    {
+        if ($form->validityState() === 'not_yet_open') {
+            return __('This form is not yet open.');
+        }
+
+        if ($form->validityState() === 'window_closed') {
+            return __('This form is closed.');
+        }
+
+        if ($form->hasReachedCupo()) {
+            return __('This form has reached its response limit.');
+        }
+
+        return __('This form is not currently accepting responses.');
     }
 
     /**
@@ -180,13 +267,18 @@ class PublicForm extends Component
 
     /**
      * Render the form, the not-available view, or the thank-you view based
-     * on the form's status and whether the user just submitted.
+     * on the form's status and whether the user just submitted. The
+     * availability state is refreshed on every render so it reflects
+     * auto-closes triggered by sibling requests.
      */
     public function render(): mixed
     {
+        $this->refreshAvailabilityState();
+
         return view('livewire.public.public-form', [
             'notAvailable' => $this->form !== null
                 && $this->form->status !== FormStatus::Published,
+            'availabilityState' => $this->availabilityState,
         ]);
     }
 }
