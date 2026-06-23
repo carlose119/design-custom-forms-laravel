@@ -130,6 +130,57 @@ class FormResource extends Resource
                         KeyValue::make('options')
                             ->visible(fn (Get $get): bool => FormFieldType::hasOptionsFromValue($get('type')))
                             ->columnSpanFull(),
+
+                        Section::make('Validation')
+                            ->description('Optional rules enforced on the public form.')
+                            ->columns(2)
+                            ->collapsible()
+                            ->compact()
+                            ->columnSpanFull()
+                            ->schema([
+                                TextInput::make('validation_rules.min_length')
+                                    ->label('Min length')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->nullable()
+                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
+                                TextInput::make('validation_rules.max_length')
+                                    ->label('Max length')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->nullable()
+                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
+                                TextInput::make('validation_rules.pattern')
+                                    ->label('Pattern (regex)')
+                                    ->maxLength(255)
+                                    ->helperText('Stored raw; wrapped with /…/ at rule-construction.')
+                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type')))
+                                    ->rule(function (Get $get) {
+                                        $pattern = $get('validation_rules.pattern');
+
+                                        if ($pattern === null || $pattern === '') {
+                                            return [];
+                                        }
+
+                                        if (@preg_match('/'.$pattern.'/', '') === false) {
+                                            return function (string $attribute, mixed $value, \Closure $fail): void {
+                                                $fail('The pattern is not a valid regular expression.');
+                                            };
+                                        }
+
+                                        return [];
+                                    }),
+                                TextInput::make('validation_rules.min_value')
+                                    ->label('Min value')
+                                    ->numeric()
+                                    ->nullable()
+                                    ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
+                                TextInput::make('validation_rules.max_value')
+                                    ->label('Max value')
+                                    ->numeric()
+                                    ->nullable()
+                                    ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
+                            ]),
                     ]),
             ]);
     }
@@ -238,6 +289,50 @@ class FormResource extends Resource
     public static function exportFilename(Form $form): string
     {
         return 'form-'.$form->slug.'-responses-'.now()->format('Y-m-d').'.xlsx';
+    }
+
+    /**
+     * Whether the given field type accepts the text/email length + pattern
+     * overlay keys. Mirrors the keys {@see \App\Models\FormField::getValidationRules()}
+     * reads from `validation_rules`; kept in sync by referencing the enum
+     * values so adding a new text-like type updates both call sites.
+     */
+    public static function supportsTextOverlay(string|FormFieldType|null $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        $type = $value instanceof FormFieldType
+            ? $value
+            : FormFieldType::tryFrom($value);
+
+        if ($type === null) {
+            return false;
+        }
+
+        return in_array($type, [
+            FormFieldType::Text,
+            FormFieldType::Textarea,
+            FormFieldType::Email,
+        ], true);
+    }
+
+    /**
+     * Whether the given field type is the number type, accepting the
+     * min_value/max_value overlay keys.
+     */
+    public static function isNumberType(string|FormFieldType|null $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        $type = $value instanceof FormFieldType
+            ? $value
+            : FormFieldType::tryFrom($value);
+
+        return $type === FormFieldType::Number;
     }
 
     /**

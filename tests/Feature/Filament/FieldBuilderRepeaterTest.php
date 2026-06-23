@@ -140,3 +140,217 @@ it('hides the options editor for a text field (Hidden for text)', function () {
         ])
         ->assertFormFieldHidden('fields.0.options');
 });
+
+/*
+|--------------------------------------------------------------------------
+| V1.1 — Validation rules UI in the field builder repeater
+|--------------------------------------------------------------------------
+| The repeater shows the per-type validation rule inputs:
+| - text/textarea/email: min_length, max_length, pattern
+| - number: min_value, max_value
+| - select/radio/checkbox/date: no validation inputs
+|
+| Pattern input rejects non-compiling regex and length > 255.
+*/
+
+it('shows length and pattern inputs for a text field (Validation: visible for text)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Text validation visible',
+            'fields' => [
+                ['type' => 'text', 'label' => 'Plain', 'is_required' => false],
+            ],
+        ])
+        ->assertFormFieldVisible('fields.0.validation_rules.min_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.max_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.pattern');
+});
+
+it('shows length and pattern inputs for a textarea field (Validation: visible for textarea)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Textarea validation visible',
+            'fields' => [
+                ['type' => 'textarea', 'label' => 'Notes', 'is_required' => false],
+            ],
+        ])
+        ->assertFormFieldVisible('fields.0.validation_rules.min_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.max_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.pattern');
+});
+
+it('shows length and pattern inputs for an email field (Validation: visible for email)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Email validation visible',
+            'fields' => [
+                ['type' => 'email', 'label' => 'Mail', 'is_required' => false],
+            ],
+        ])
+        ->assertFormFieldVisible('fields.0.validation_rules.min_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.max_length')
+        ->assertFormFieldVisible('fields.0.validation_rules.pattern');
+});
+
+it('shows min/max value inputs for a number field (Validation: visible for number)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Number validation visible',
+            'fields' => [
+                ['type' => 'number', 'label' => 'Age', 'is_required' => false],
+            ],
+        ])
+        ->assertFormFieldVisible('fields.0.validation_rules.min_value')
+        ->assertFormFieldVisible('fields.0.validation_rules.max_value');
+});
+
+it('hides all validation rule inputs for a select field (Validation: hidden for select)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Select no validation',
+            'fields' => [
+                ['type' => 'select', 'label' => 'Pick one', 'is_required' => false, 'options' => ['a' => 'Alpha']],
+            ],
+        ])
+        ->assertFormFieldHidden('fields.0.validation_rules.min_length')
+        ->assertFormFieldHidden('fields.0.validation_rules.max_length')
+        ->assertFormFieldHidden('fields.0.validation_rules.min_value')
+        ->assertFormFieldHidden('fields.0.validation_rules.max_value')
+        ->assertFormFieldHidden('fields.0.validation_rules.pattern');
+});
+
+it('rejects a non-compiling regex on save (Pattern compile rejection)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Bad regex',
+            'fields' => [
+                [
+                    'type' => 'text',
+                    'label' => 'Plain',
+                    'is_required' => false,
+                    'validation_rules' => ['pattern' => '['],
+                ],
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['fields.0.validation_rules.pattern']);
+});
+
+it('rejects a pattern longer than 255 characters on save (Pattern length cap)', function () {
+    $creator = User::factory()->create();
+
+    $longPattern = str_repeat('a', 256);
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Too long regex',
+            'fields' => [
+                [
+                    'type' => 'text',
+                    'label' => 'Plain',
+                    'is_required' => false,
+                    'validation_rules' => ['pattern' => $longPattern],
+                ],
+            ],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['fields.0.validation_rules.pattern']);
+});
+
+it('persists validation_rules on create and reloads them on edit (Persistence)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Persisted rules',
+            'fields' => [
+                [
+                    'type' => 'text',
+                    'label' => 'Bio',
+                    'is_required' => true,
+                    'validation_rules' => [
+                        'min_length' => 5,
+                        'max_length' => 100,
+                        'pattern' => '^[a-z]+$',
+                    ],
+                ],
+            ],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $form = Form::where('title', 'Persisted rules')->first();
+    $field = $form->fields->first();
+
+    // Filament stores only the visible-and-submitted keys (hidden fields
+    // are not written to state). The model contract reads only the
+    // relevant keys per type; storing only the relevant keys is fine.
+    expect($field->validation_rules)->toBe([
+        'min_length' => 5,
+        'max_length' => 100,
+        'pattern' => '^[a-z]+$',
+    ]);
+
+    // The Edit form must reload the values into the dot-notation field
+    // paths. Repeater rows are keyed by `record-{id}`; look up the row key
+    // dynamically so the test is robust to record-id changes.
+    $rowKey = "record-{$field->id}";
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->assertSchemaStateSet([
+            "fields.{$rowKey}.validation_rules.min_length" => 5,
+            "fields.{$rowKey}.validation_rules.max_length" => 100,
+            "fields.{$rowKey}.validation_rules.pattern" => '^[a-z]+$',
+        ]);
+});
+
+it('persists number validation_rules on create (Number persistence)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'Number rules',
+            'fields' => [
+                [
+                    'type' => 'number',
+                    'label' => 'Age',
+                    'is_required' => true,
+                    'validation_rules' => [
+                        'min_value' => 0,
+                        'max_value' => 120,
+                    ],
+                ],
+            ],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $form = Form::where('title', 'Number rules')->first();
+
+    expect($form->fields->first()->validation_rules)->toBe([
+        'min_value' => 0,
+        'max_value' => 120,
+    ]);
+});
