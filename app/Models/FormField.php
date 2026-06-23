@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
-#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'sort_order'])]
+#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'validation_rules', 'sort_order'])]
 class FormField extends Model
 {
     /** @use HasFactory<FormFieldFactory> */
@@ -88,6 +89,65 @@ class FormField extends Model
             'type' => FormFieldType::class,
             'options' => 'array',
             'is_required' => 'boolean',
+            'validation_rules' => 'array',
         ];
+    }
+
+    /**
+     * Build the per-field validation rule set: the type's base rule plus
+     * every applicable overlay key from `validation_rules`.
+     *
+     * The required/nullable prefix is layered on top by the consumer
+     * (e.g. {@see \App\Livewire\Public\PublicForm::rulesFor()}) because
+     * that is a form-level concern (whether the field is required is
+     * already on the column, but the prefix must be the FIRST rule in the
+     * chain, which this method does not own).
+     *
+     * Stale overlay keys — e.g. a stale `min_length` left over from when
+     * the field was a `text` type and later changed to `number` — are
+     * silently ignored, never applied, and never cause errors. Auto-clearing
+     * stale keys is deferred to V1.2.
+     *
+     * @return array<int, mixed>
+     */
+    public function getValidationRules(): array
+    {
+        $base = match ($this->type) {
+            FormFieldType::Text, FormFieldType::Textarea => ['string'],
+            FormFieldType::Email => ['email'],
+            FormFieldType::Number => ['numeric'],
+            FormFieldType::Date => ['date'],
+            FormFieldType::Radio, FormFieldType::Select => [
+                Rule::in(array_keys($this->options ?? [])),
+            ],
+            FormFieldType::Checkbox => ['array'],
+            default => ['string'],
+        };
+
+        $overlays = [];
+        $rules = $this->validation_rules ?? [];
+
+        if (in_array($this->type, [FormFieldType::Text, FormFieldType::Textarea, FormFieldType::Email], true)) {
+            if (isset($rules['min_length'])) {
+                $overlays[] = 'min:'.$rules['min_length'];
+            }
+            if (isset($rules['max_length'])) {
+                $overlays[] = 'max:'.$rules['max_length'];
+            }
+            if (! empty($rules['pattern'])) {
+                $overlays[] = 'regex:/'.$rules['pattern'].'/';
+            }
+        }
+
+        if ($this->type === FormFieldType::Number) {
+            if (isset($rules['min_value'])) {
+                $overlays[] = 'min:'.$rules['min_value'];
+            }
+            if (isset($rules['max_value'])) {
+                $overlays[] = 'max:'.$rules['max_value'];
+            }
+        }
+
+        return [...$base, ...$overlays];
     }
 }

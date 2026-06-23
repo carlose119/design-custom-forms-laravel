@@ -31,6 +31,7 @@ class FormFieldFactory extends Factory
             'help_text' => fake()->optional()->sentence(),
             'is_required' => fake()->boolean(),
             'options' => null,
+            'validation_rules' => null,
             'sort_order' => 0,
         ];
     }
@@ -62,5 +63,19 @@ class FormFieldFactory extends Factory
                 'options' => ['yes' => 'Yes', 'no' => 'No'],
             ];
         });
+    }
+
+    /**
+     * Configure the field with a populated validation_rules payload
+     * suitable for text/textarea/email length + pattern overlays.
+     */
+    public function withValidationRules(): static
+    {
+        return $this->state(fn (): array => [
+            'validation_rules' => [
+                'min_length' => 3,
+                'max_length' => 100,
+            ],
+        ]);
     }
 }
