@@ -58,6 +58,49 @@ class Form extends Model
     }
 
     /**
+     * Determine the validity-window state from `opens_at` / `closes_at` and
+     * the current time. Null dates remove the corresponding constraint
+     * (RF-24 / V1.1). Pure — uses `now()` which honours `Carbon::setTestNow()`.
+     */
+    public function validityState(): string
+    {
+        $now = now();
+
+        if ($this->opens_at && $now->lt($this->opens_at)) {
+            return 'not_yet_open';
+        }
+
+        if ($this->closes_at && $now->gt($this->closes_at)) {
+            return 'window_closed';
+        }
+
+        return 'open';
+    }
+
+    /**
+     * True when `max_responses` is set and the form has reached or exceeded
+     * the response limit (RF-25 / V1.1). A `null` `max_responses` means no
+     * limit applies.
+     */
+    public function hasReachedCupo(): bool
+    {
+        return $this->max_responses !== null
+            && $this->responses()->count() >= $this->max_responses;
+    }
+
+    /**
+     * True only when ALL conditions hold: status is `published`, the
+     * validity window is `open`, and the response cupo has not been reached
+     * (V1.1 Open for Submission requirement).
+     */
+    public function isOpenForSubmission(): bool
+    {
+        return $this->status === FormStatus::Published
+            && $this->validityState() === 'open'
+            && ! $this->hasReachedCupo();
+    }
+
+    /**
      * Restrict the query to published forms.
      */
     public function scopePublished(Builder $query): void

@@ -5,6 +5,7 @@ use App\Models\Form;
 use App\Models\FormField;
 use App\Models\Response;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 
 it('belongs to a user and is persisted with the owner id (Persisted with owner)', function () {
     $user = User::factory()->create();
@@ -236,3 +237,175 @@ it('keeps a published form published when a non-last field is deleted', function
     expect($form->fresh()->status)->toBe(FormStatus::Published)
         ->and($form->fresh()->fields->first()->is($keep))->toBeTrue();
 });
+
+/*
+|--------------------------------------------------------------------------
+| V1.1 — Validity window (vigencia) and cupo (response limit) pure methods
+|--------------------------------------------------------------------------
+| The model is the single source of truth for these decisions; the public
+| Livewire component and the admin resource only ask the model. Tests use
+| Carbon::setTestNow() so wall-clock time is deterministic, and reset in
+| tearDown to prevent leakage between tests.
+*/
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+it('reports validityState per opens_at/closes_at combination (Vigencia state matrix)', function (
+    ?Carbon $opensAt,
+    ?Carbon $closesAt,
+    string $expected,
+) {
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+
+    $form = Form::factory()->create([
+        'opens_at' => $opensAt,
+        'closes_at' => $closesAt,
+    ]);
+
+    expect($form->fresh()->validityState())->toBe($expected);
+})->with([
+    'no dates (null/null) → open' => [null, null, 'open'],
+    'opens_at in the future → not_yet_open' => [
+        Carbon::parse('2026-06-21 12:00:00'),
+        null,
+        'not_yet_open',
+    ],
+    'closes_at in the past → window_closed' => [
+        null,
+        Carbon::parse('2026-06-19 12:00:00'),
+        'window_closed',
+    ],
+    'within window (past opens, future closes) → open' => [
+        Carbon::parse('2026-06-19 12:00:00'),
+        Carbon::parse('2026-06-21 12:00:00'),
+        'open',
+    ],
+    'only opens_at in the past → open' => [
+        Carbon::parse('2026-06-19 12:00:00'),
+        null,
+        'open',
+    ],
+    'only closes_at in the future → open' => [
+        null,
+        Carbon::parse('2026-06-21 12:00:00'),
+        'open',
+    ],
+    'opens_at exactly at now → open (boundary, gt/lt are strict)' => [
+        Carbon::parse('2026-06-20 12:00:00'),
+        null,
+        'open',
+    ],
+    'closes_at exactly at now → open (boundary, gt/lt are strict)' => [
+        null,
+        Carbon::parse('2026-06-20 12:00:00'),
+        'open',
+    ],
+]);
+
+it('reports hasReachedCupo per max_responses / response count combination (Cupo matrix)', function (
+    ?int $maxResponses,
+    int $existingResponseCount,
+    bool $expected,
+) {
+    $form = Form::factory()->create(['max_responses' => $maxResponses]);
+
+    if ($existingResponseCount > 0) {
+        Response::factory()->for($form)->count($existingResponseCount)->create();
+    }
+
+    expect($form->fresh()->hasReachedCupo())->toBe($expected);
+})->with([
+    'null max_responses, 0 responses → not reached' => [null, 0, false],
+    'null max_responses, 5 responses → not reached' => [null, 5, false],
+    'max=0, 0 responses → reached (degenerate)' => [0, 0, true],
+    'max=5, 3 responses → not reached' => [5, 3, false],
+    'max=5, 5 responses → reached (boundary)' => [5, 5, true],
+    'max=5, 6 responses → reached' => [5, 6, true],
+]);
+
+it('reports isOpenForSubmission only when status=published AND window=open AND cupo not reached', function (
+    FormStatus $status,
+    ?Carbon $opensAt,
+    ?Carbon $closesAt,
+    ?int $maxResponses,
+    int $existingResponseCount,
+    bool $expected,
+) {
+    Carbon::setTestNow(Carbon::parse('2026-06-20 12:00:00'));
+
+    $form = Form::factory()->create([
+        'status' => $status,
+        'opens_at' => $opensAt,
+        'closes_at' => $closesAt,
+        'max_responses' => $maxResponses,
+    ]);
+
+    if ($existingResponseCount > 0) {
+        Response::factory()->for($form)->count($existingResponseCount)->create();
+    }
+
+    expect($form->fresh()->isOpenForSubmission())->toBe($expected);
+})->with([
+    'published, no window, no cupo, 0 responses → open' => [
+        FormStatus::Published, null, null, null, 0, true,
+    ],
+    'draft, no window, no cupo → not open' => [
+        FormStatus::Draft, null, null, null, 0, false,
+    ],
+    'paused, no window, no cupo → not open' => [
+        FormStatus::Paused, null, null, null, 0, false,
+    ],
+    'closed, no window, no cupo → not open' => [
+        FormStatus::Closed, null, null, null, 0, false,
+    ],
+    'published, opens_at in future → not open' => [
+        FormStatus::Published,
+        Carbon::parse('2026-06-21 12:00:00'),
+        null,
+        null,
+        0,
+        false,
+    ],
+    'published, closes_at in past → not open' => [
+        FormStatus::Published,
+        null,
+        Carbon::parse('2026-06-19 12:00:00'),
+        null,
+        0,
+        false,
+    ],
+    'published, open window, max=5, 5 responses (cupo reached) → not open' => [
+        FormStatus::Published,
+        Carbon::parse('2026-06-19 12:00:00'),
+        Carbon::parse('2026-06-21 12:00:00'),
+        5,
+        5,
+        false,
+    ],
+    'published, open window, max=5, 4 responses → open' => [
+        FormStatus::Published,
+        Carbon::parse('2026-06-19 12:00:00'),
+        Carbon::parse('2026-06-21 12:00:00'),
+        5,
+        4,
+        true,
+    ],
+    'published, open window, max=null, 100 responses → open' => [
+        FormStatus::Published,
+        Carbon::parse('2026-06-19 12:00:00'),
+        Carbon::parse('2026-06-21 12:00:00'),
+        null,
+        100,
+        true,
+    ],
+    'draft with open window → not open (status dominates)' => [
+        FormStatus::Draft,
+        Carbon::parse('2026-06-19 12:00:00'),
+        Carbon::parse('2026-06-21 12:00:00'),
+        null,
+        0,
+        false,
+    ],
+]);
