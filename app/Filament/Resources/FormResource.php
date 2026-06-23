@@ -14,6 +14,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -21,6 +22,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -58,6 +60,47 @@ class FormResource extends Resource
                 Textarea::make('description')
                     ->maxLength(65535)
                     ->columnSpanFull(),
+
+                Section::make('Availability')
+                    ->description('Bound the response window and cap submissions. Leave blank to keep the form open with no limit.')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        DateTimePicker::make('opens_at')
+                            ->label('Opens at')
+                            ->placeholder('No opening date')
+                            ->native(false)
+                            ->seconds(false),
+                        DateTimePicker::make('closes_at')
+                            ->label('Closes at')
+                            ->placeholder('No closing date')
+                            ->native(false)
+                            ->seconds(false)
+                            // Cross-field rule: closes_at must be on or after
+                            // opens_at when both are set. The closure returns
+                            // [] when opens_at is empty, which short-circuits
+                            // the rule without triggering the validation.
+                            ->rule(function (Get $get): array {
+                                $opensAt = $get('opens_at');
+
+                                if (! $opensAt) {
+                                    return [];
+                                }
+
+                                $reference = $opensAt instanceof \DateTimeInterface
+                                    ? $opensAt->format('Y-m-d H:i:s')
+                                    : (string) $opensAt;
+
+                                return ['after_or_equal:'.$reference];
+                            }),
+                        TextInput::make('max_responses')
+                            ->label('Max responses (cupo)')
+                            ->placeholder('No limit')
+                            ->numeric()
+                            ->minValue(1)
+                            ->maxValue(4294967295)
+                            ->columnSpanFull(),
+                    ]),
 
                 Repeater::make('fields')
                     ->relationship()

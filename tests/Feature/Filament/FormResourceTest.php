@@ -320,3 +320,158 @@ it('rejects the no-op publish row action on an already published form (No-op tra
 
     expect($form->fresh()->status)->toBe(FormStatus::Published);
 });
+
+/*
+|--------------------------------------------------------------------------
+| V1.1 — Creator Availability settings (vigencia + cupo)
+|--------------------------------------------------------------------------
+| The admin form gains an Availability section with opens_at, closes_at
+| and max_responses. Null values must be accepted (Fase 1 default).
+| Cross-field validation: closes_at must be on or after opens_at.
+*/
+
+it('renders the Availability section with opens_at, closes_at, and max_responses on edit (Availability renders)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->assertSchemaComponentExists('opens_at')
+        ->assertSchemaComponentExists('closes_at')
+        ->assertSchemaComponentExists('max_responses');
+});
+
+it('persists opens_at, closes_at, and max_responses on save (Availability persists)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->fillForm([
+            'title' => $form->title,
+            'opens_at' => '2026-07-01 09:00:00',
+            'closes_at' => '2026-07-15 18:00:00',
+            'max_responses' => 50,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $fresh = $form->fresh();
+
+    expect($fresh->opens_at?->format('Y-m-d H:i:s'))->toBe('2026-07-01 09:00:00')
+        ->and($fresh->closes_at?->format('Y-m-d H:i:s'))->toBe('2026-07-15 18:00:00')
+        ->and($fresh->max_responses)->toBe(50);
+});
+
+it('accepts null opens_at, closes_at, and max_responses on save (Availability nullable)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->fillForm([
+            'title' => $form->title,
+            'opens_at' => null,
+            'closes_at' => null,
+            'max_responses' => null,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $fresh = $form->fresh();
+
+    expect($fresh->opens_at)->toBeNull()
+        ->and($fresh->closes_at)->toBeNull()
+        ->and($fresh->max_responses)->toBeNull();
+});
+
+it('rejects closes_at strictly before opens_at with an error on closes_at (Cross-field: closes_at < opens_at)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->fillForm([
+            'title' => $form->title,
+            'opens_at' => '2026-07-15 09:00:00',
+            'closes_at' => '2026-07-10 09:00:00',
+        ])
+        ->call('save')
+        ->assertHasFormErrors(['closes_at']);
+
+    // The form was not persisted (defensive — Filament already rejects it).
+    expect($form->fresh()->closes_at)->toBeNull();
+});
+
+it('accepts closes_at equal to opens_at (Cross-field: closes_at == opens_at allowed)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->fillForm([
+            'title' => $form->title,
+            'opens_at' => '2026-07-15 09:00:00',
+            'closes_at' => '2026-07-15 09:00:00',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $fresh = $form->fresh();
+
+    expect($fresh->opens_at?->format('Y-m-d H:i:s'))->toBe('2026-07-15 09:00:00')
+        ->and($fresh->closes_at?->format('Y-m-d H:i:s'))->toBe('2026-07-15 09:00:00');
+});
+
+it('accepts only opens_at set (no closes_at) (Cross-field: opens_at alone accepted)', function () {
+    $creator = User::factory()->create();
+    $form = Form::factory()->for($creator)->create();
+
+    Livewire::actingAs($creator)
+        ->test(EditForm::class, ['record' => $form->getKey()])
+        ->fillForm([
+            'title' => $form->title,
+            'opens_at' => '2026-07-15 09:00:00',
+            'closes_at' => null,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($form->fresh()->opens_at?->format('Y-m-d H:i:s'))->toBe('2026-07-15 09:00:00')
+        ->and($form->fresh()->closes_at)->toBeNull();
+});
+
+it('renders the Availability section on the Create form (Availability on create)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->assertSchemaComponentExists('opens_at')
+        ->assertSchemaComponentExists('closes_at')
+        ->assertSchemaComponentExists('max_responses');
+});
+
+it('persists Availability values on Create (Availability persists on create)', function () {
+    $creator = User::factory()->create();
+
+    Livewire::actingAs($creator)
+        ->test(CreateForm::class)
+        ->fillForm([
+            'title' => 'With availability',
+            'fields' => [
+                ['type' => 'text', 'label' => 'Name', 'is_required' => true],
+            ],
+            'opens_at' => '2026-07-01 09:00:00',
+            'closes_at' => '2026-07-15 18:00:00',
+            'max_responses' => 100,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $form = Form::where('title', 'With availability')->first();
+
+    expect($form)->not->toBeNull()
+        ->and($form->opens_at?->format('Y-m-d H:i:s'))->toBe('2026-07-01 09:00:00')
+        ->and($form->closes_at?->format('Y-m-d H:i:s'))->toBe('2026-07-15 18:00:00')
+        ->and($form->max_responses)->toBe(100);
+});
