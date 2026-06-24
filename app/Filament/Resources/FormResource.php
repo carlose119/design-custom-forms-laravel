@@ -26,6 +26,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Facades\Excel;
@@ -214,6 +215,10 @@ class FormResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No forms yet')
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(FormStatus::class),
+            ])
             ->recordActions([
                 EditAction::make(),
                 self::publishAction(),

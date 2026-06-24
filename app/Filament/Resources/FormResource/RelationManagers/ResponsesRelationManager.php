@@ -8,6 +8,7 @@ use App\Models\ResponseValue;
 use App\Support\ResponseValueFormatter;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -15,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
@@ -99,6 +101,9 @@ class ResponsesRelationManager extends RelationManager
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['values.formField']))
+            ->searchUsing(function (Builder $query, string $search): void {
+                $query->whereHas('values', fn ($vq) => $vq->where('value', 'like', "%{$search}%"));
+            })
             ->columns([
                 TextColumn::make('id')
                     ->label('#'),
@@ -108,6 +113,19 @@ class ResponsesRelationManager extends RelationManager
             ])
             ->defaultSort('submitted_at', 'desc')
             ->defaultPaginationPageOption(25)
+            ->searchable()
+            ->filters([
+                Filter::make('submitted_at')
+                    ->form([
+                        DatePicker::make('submitted_from')->label('From'),
+                        DatePicker::make('submitted_until')->label('Until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when($data['submitted_from'], fn ($q, $date) => $q->where('submitted_at', '>=', $date))
+                            ->when($data['submitted_until'], fn ($q, $date) => $q->where('submitted_at', '<=', $date));
+                    }),
+            ])
             // Livewire poll: every 10s, only when the tab is visible
             // (RNF-04 / realtime-responses capability). The value is
             // interpolated directly into the directive so the
