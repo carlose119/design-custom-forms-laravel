@@ -102,6 +102,17 @@ class FormResource extends Resource
                             ->columnSpanFull(),
                     ]),
 
+                Section::make('Settings')
+                    ->description('Notification preferences for this form.')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        Toggle::make('notify_on_response')
+                            ->label('Email notification on new response')
+                            ->helperText('Send an email when a response is submitted.')
+                            ->default(true),
+                    ]),
+
                 Repeater::make('fields')
                     ->relationship()
                     ->orderColumn('sort_order')

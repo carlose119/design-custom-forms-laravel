@@ -4,11 +4,13 @@ namespace App\Livewire\Public;
 
 use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
+use App\Mail\NewResponseMail;
 use App\Models\Form;
 use App\Models\Response;
 use App\Models\ResponseValue;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -196,6 +198,20 @@ class PublicForm extends Component
                 $form->close();
             }
         });
+
+        // Email notification: fire-and-forget after persist. Failure MUST
+        // NOT prevent the response from being saved.
+        if ($this->form->notify_on_response) {
+            try {
+                $emailKey = "email-notification:{$this->form->id}";
+                RateLimiter::attempt($emailKey, 1, function (): void {
+                    Mail::to($this->form->user->email)
+                        ->send(new NewResponseMail($this->form->responses()->latest()->first()));
+                }, 30);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $this->submitted = true;
     }
