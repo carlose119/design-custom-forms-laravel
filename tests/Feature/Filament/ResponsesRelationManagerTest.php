@@ -250,3 +250,98 @@ it('refuses to delete a response when the acting user is not the form owner (Non
 
     expect(Response::find($response->id))->not->toBeNull();
 });
+
+/*
+|--------------------------------------------------------------------------
+| v1-1 — New response notification (Feature)
+|--------------------------------------------------------------------------
+| Covers the per-tick notification on ResponsesRelationManager (RF-52):
+|  - new response between polls dispatches a single Notification
+|  - no new responses between polls dispatches nothing
+|  - burst of N responses collapses to a single Notification with the N count
+|  - delete between polls does NOT trigger a false notification
+*/
+
+it('notifies the owner when a new response arrives between polls (New response notification)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+    Response::factory()->for($form)->create();
+
+    $testable = Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ]);
+
+    // Seed the baseline at the current max by triggering a refresh tick.
+    $testable->call('$refresh');
+    $testable->assertNotNotified();
+
+    // A new response arrives between polls.
+    Response::factory()->for($form)->create();
+
+    $testable
+        ->call('$refresh')
+        ->assertNotified('1 new response');
+});
+
+it('does not notify the owner when no new response arrives between polls (No notification on no new responses)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+    Response::factory()->for($form)->create();
+
+    Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ])
+        ->call('$refresh')
+        ->call('$refresh')
+        ->assertNotNotified();
+});
+
+it('collapses a burst of new responses into a single notification with the count (Burst notification count)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+
+    $testable = Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ]);
+
+    // Seed baseline at zero.
+    $testable->call('$refresh');
+    $testable->assertNotNotified();
+
+    // A burst of three responses arrives between polls.
+    Response::factory()->for($form)->count(3)->create();
+
+    $testable
+        ->call('$refresh')
+        ->assertNotified('3 new responses');
+});
+
+it('does not notify when responses are deleted between polls (Delete does not trigger notification)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+    $response = Response::factory()->for($form)->create();
+
+    $testable = Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ]);
+
+    // Seed baseline at the current max (the only response's id).
+    $testable->call('$refresh');
+    $testable->assertNotNotified();
+
+    // The response is deleted; the max id cannot go below the baseline, so
+    // the next refresh must not produce a notification.
+    $response->delete();
+
+    $testable
+        ->call('$refresh')
+        ->assertNotNotified();
+});
