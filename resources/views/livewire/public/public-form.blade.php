@@ -41,8 +41,12 @@
 
             <form wire:submit="submit" class="space-y-4 sm:space-y-6">
                 @foreach ($form->fields as $field)
-                    @php $inputKey = "data.field_{$field->id}"; @endphp
+                    @php
+                        $inputKey = "data.field_{$field->id}";
+                        $isVisible = $fieldVisibility[$field->id] ?? true;
+                    @endphp
 
+                    @if($isVisible)
                     <div class="space-y-1">
                         <label for="field-{{ $field->id }}" class="block text-sm sm:text-base font-medium text-gray-900">
                             {{ $field->label }}
@@ -62,6 +66,7 @@
                                     id="field-{{ $field->id }}"
                                     type="text"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -72,6 +77,7 @@
                                 <textarea
                                     id="field-{{ $field->id }}"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     rows="4"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
@@ -84,6 +90,7 @@
                                     id="field-{{ $field->id }}"
                                     type="email"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -95,6 +102,7 @@
                                     id="field-{{ $field->id }}"
                                     type="number"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -106,6 +114,7 @@
                                     id="field-{{ $field->id }}"
                                     type="date"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -120,6 +129,7 @@
                                                 type="radio"
                                                 value="{{ $optKey }}"
                                                 wire:model="{{ $inputKey }}"
+                                                wire:change="evaluateConditions"
                                                 aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                                 @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                                 class="text-indigo-600 focus:ring-indigo-500"
@@ -138,6 +148,7 @@
                                                 type="checkbox"
                                                 value="{{ $optKey }}"
                                                 wire:model="{{ $inputKey }}"
+                                                wire:change="evaluateConditions"
                                                 aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                                 @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                                 class="rounded text-indigo-600 focus:ring-indigo-500"
@@ -152,6 +163,7 @@
                                 <select
                                     id="field-{{ $field->id }}"
                                     wire:model="{{ $inputKey }}"
+                                    wire:change="evaluateConditions"
                                     aria-required="{{ $field->is_required ? 'true' : 'false' }}"
                                     @error($inputKey) aria-invalid="true" aria-describedby="error-{{ $field->id }}" @enderror
                                     class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm sm:text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
@@ -168,6 +180,7 @@
                             <p id="error-{{ $field->id }}" role="alert" class="text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
+                    @endif
                 @endforeach
 
                 @if(! $preview)

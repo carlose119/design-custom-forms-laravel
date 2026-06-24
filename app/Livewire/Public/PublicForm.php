@@ -61,6 +61,14 @@ class PublicForm extends Component
     public ?string $availabilityState = null;
 
     /**
+     * Per-field visibility state driven by conditional_rules. Keys are
+     * field IDs (as strings), values are booleans indicating visibility.
+     *
+     * @var array<string, bool>
+     */
+    public array $fieldVisibility = [];
+
+    /**
      * Bind the form by slug. Throws a ModelNotFoundException when the slug
      * does not exist; the route layer translates that to a 404. For a
      * published form, compute the vigencia/cupo reason so the view can
@@ -71,6 +79,7 @@ class PublicForm extends Component
         $this->slug = $slug;
         $this->form = Form::where('slug', $slug)->firstOrFail();
         $this->refreshAvailabilityState();
+        $this->initFieldVisibility();
     }
 
     /**
@@ -282,6 +291,86 @@ class PublicForm extends Component
     }
 
     /**
+     * Initialize all fields as visible.
+     */
+    public function initFieldVisibility(): void
+    {
+        $this->fieldVisibility = [];
+
+        if ($this->form === null) {
+            return;
+        }
+
+        foreach ($this->form->fields as $field) {
+            $this->fieldVisibility[(string) $field->id] = true;
+        }
+    }
+
+    /**
+     * Evaluate conditional_rules for every field that has them enabled.
+     *
+     * For each field with enabled conditional_rules, the field is shown or
+     * hidden based on the action ("show" / "hide") and whether ALL rules
+     * match the current data. All rules within a field are AND-combined.
+     *
+     * Supported operators: equals, not_equals, contains.
+     */
+    public function evaluateConditions(): void
+    {
+        if ($this->form === null) {
+            return;
+        }
+
+        foreach ($this->form->fields as $field) {
+            $rules = $field->conditional_rules;
+
+            if (! is_array($rules) || empty($rules['enabled'])) {
+                $this->fieldVisibility[(string) $field->id] = true;
+
+                continue;
+            }
+
+            $action = $rules['action'] ?? 'show';
+            $fieldRules = $rules['rules'] ?? [];
+            $allMatch = true;
+
+            foreach ($fieldRules as $rule) {
+                $sourceFieldId = $rule['field_id'] ?? null;
+                $operator = $rule['operator'] ?? 'equals';
+                $expectedValue = $rule['value'] ?? '';
+
+                if ($sourceFieldId === null) {
+                    $allMatch = false;
+                    break;
+                }
+
+                $sourceKey = "field_{$sourceFieldId}";
+                $actualValue = $this->data[$sourceKey] ?? '';
+
+                $match = match ($operator) {
+                    'equals' => (string) $actualValue === (string) $expectedValue,
+                    'not_equals' => (string) $actualValue !== (string) $expectedValue,
+                    'contains' => str_contains((string) $actualValue, (string) $expectedValue),
+                    default => false,
+                };
+
+                if (! $match) {
+                    $allMatch = false;
+                    break;
+                }
+            }
+
+            // "show" action: visible when all rules match.
+            // "hide" action: visible when NO rules match.
+            if ($action === 'hide') {
+                $this->fieldVisibility[(string) $field->id] = ! $allMatch;
+            } else {
+                $this->fieldVisibility[(string) $field->id] = $allMatch;
+            }
+        }
+    }
+
+    /**
      * Render the form, the not-available view, or the thank-you view based
      * on the form's status and whether the user just submitted. The
      * availability state is refreshed on every render so it reflects
@@ -290,6 +379,7 @@ class PublicForm extends Component
     public function render(): mixed
     {
         $this->refreshAvailabilityState();
+        $this->evaluateConditions();
 
         return view('livewire.public.public-form', [
             'preview' => false,

@@ -32,6 +32,7 @@ class FormFieldFactory extends Factory
             'is_required' => fake()->boolean(),
             'options' => null,
             'validation_rules' => null,
+            'conditional_rules' => null,
             'sort_order' => 0,
         ];
     }

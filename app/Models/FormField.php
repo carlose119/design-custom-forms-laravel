@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'validation_rules', 'sort_order'])]
+#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'validation_rules', 'conditional_rules', 'sort_order'])]
 class FormField extends Model
 {
     /** @use HasFactory<FormFieldFactory> */
@@ -91,6 +91,7 @@ class FormField extends Model
             'options' => 'array',
             'is_required' => 'boolean',
             'validation_rules' => 'array',
+            'conditional_rules' => 'array',
         ];
     }
 

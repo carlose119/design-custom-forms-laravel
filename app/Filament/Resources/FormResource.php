@@ -202,6 +202,60 @@ class FormResource extends Resource
                                     ->nullable()
                                     ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
                             ]),
+
+                        Section::make('Conditional Logic')
+                            ->description('Show or hide this field based on other field values.')
+                            ->columns(2)
+                            ->collapsible()
+                            ->compact()
+                            ->columnSpanFull()
+                            ->schema([
+                                Toggle::make('conditional_rules.enabled')
+                                    ->label('Enable conditional logic')
+                                    ->default(false)
+                                    ->columnSpan(2),
+                                Select::make('conditional_rules.action')
+                                    ->label('Action')
+                                    ->options([
+                                        'show' => 'Show this field when…',
+                                        'hide' => 'Hide this field when…',
+                                    ])
+                                    ->default('show')
+                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                                    ->columnSpan(1),
+                                Select::make('conditional_rules.rules.0.field_id')
+                                    ->label('Source field')
+                                    ->options(function (Get $get) {
+                                        $fields = $get('../../fields') ?? [];
+                                        $options = [];
+                                        foreach ($fields as $index => $fieldData) {
+                                            $id = $fieldData['id'] ?? $index;
+                                            $label = $fieldData['label'] ?? "Field #{$id}";
+                                            $options[$id] = $label;
+                                        }
+                                        return $options;
+                                    })
+                                    ->searchable()
+                                    ->required()
+                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                                    ->columnSpan(1),
+                                Select::make('conditional_rules.rules.0.operator')
+                                    ->label('Operator')
+                                    ->options([
+                                        'equals' => 'Equals',
+                                        'not_equals' => 'Not equals',
+                                        'contains' => 'Contains',
+                                    ])
+                                    ->default('equals')
+                                    ->required()
+                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                                    ->columnSpan(1),
+                                TextInput::make('conditional_rules.rules.0.value')
+                                    ->label('Value')
+                                    ->required()
+                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                                    ->columnSpan(1),
+                            ]),
                     ]),
             ]);
     }
