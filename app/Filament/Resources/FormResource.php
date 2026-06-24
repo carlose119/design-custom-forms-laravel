@@ -16,6 +16,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
@@ -124,6 +125,27 @@ class FormResource extends Resource
                             ->label('Closure message')
                             ->helperText('Custom message shown when the form is not available. Leave blank for default.')
                             ->maxLength(65535)
+                            ->nullable()
+                            ->columnSpanFull(),
+                    ]),
+
+                Section::make('Branding')
+                    ->description('Customize the look and feel of the public form. Leave blank for defaults.')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        ColorPicker::make('brand_primary_color')
+                            ->label('Primary color')
+                            ->placeholder('#3B82F6')
+                            ->nullable(),
+                        ColorPicker::make('brand_background_color')
+                            ->label('Background color')
+                            ->placeholder('#FFFFFF')
+                            ->nullable(),
+                        TextInput::make('brand_logo_url')
+                            ->label('Logo URL')
+                            ->placeholder('https://example.com/logo.png')
+                            ->maxLength(2048)
                             ->nullable()
                             ->columnSpanFull(),
                     ]),

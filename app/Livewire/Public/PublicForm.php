@@ -75,6 +75,13 @@ class PublicForm extends Component
     public bool $hasSubmitted = false;
 
     /**
+     * Brand settings for the public form view.
+     */
+    public ?string $brandPrimaryColor = null;
+    public ?string $brandBackgroundColor = null;
+    public ?string $brandLogoUrl = null;
+
+    /**
      * Bind the form by slug. Throws a ModelNotFoundException when the slug
      * does not exist; the route layer translates that to a 404. For a
      * published form, compute the vigencia/cupo reason so the view can
@@ -84,6 +91,9 @@ class PublicForm extends Component
     {
         $this->slug = $slug;
         $this->form = Form::where('slug', $slug)->firstOrFail();
+        $this->brandPrimaryColor = $this->form->brand_primary_color;
+        $this->brandBackgroundColor = $this->form->brand_background_color;
+        $this->brandLogoUrl = $this->form->brand_logo_url;
         $this->refreshAvailabilityState();
         $this->initFieldVisibility();
         $this->checkSingleResponse();
@@ -424,6 +434,9 @@ class PublicForm extends Component
                 && $this->form->status !== FormStatus::Published,
             'availabilityState' => $this->availabilityState,
             'hasSubmitted' => $this->hasSubmitted,
+            'brandPrimaryColor' => $this->brandPrimaryColor,
+            'brandBackgroundColor' => $this->brandBackgroundColor,
+            'brandLogoUrl' => $this->brandLogoUrl,
         ]);
     }
 }

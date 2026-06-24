@@ -7,7 +7,9 @@ use App\Models\FormField;
 use App\Models\Response;
 use App\Support\ResponseValueFormatter;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Enumerable;
+use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -38,7 +40,11 @@ final class ResponseExport implements FromCollection, WithHeadings, WithMapping
      */
     private ?Collection $fieldsCache = null;
 
-    public function __construct(public Form $form) {}
+    public function __construct(
+        public Form $form,
+        public ?Carbon $from = null,
+        public ?Carbon $to = null,
+    ) {}
 
     /**
      * Build the sheet source: every response for the form, with values and
@@ -48,11 +54,28 @@ final class ResponseExport implements FromCollection, WithHeadings, WithMapping
      */
     public function collection(): Enumerable
     {
-        return $this->form->responses()
+        $query = $this->form->responses()
             ->with(['values.formField'])
             ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($this->from !== null) {
+            $query->where('submitted_at', '>=', $this->from);
+        }
+
+        if ($this->to !== null) {
+            $query->where('submitted_at', '<=', $this->to);
+        }
+
+        $results = $query->get();
+        Log::info('ResponseExport collection', [
+            'form_id' => $this->form->id,
+            'from' => $this->from?->toDateTimeString(),
+            'to' => $this->to?->toDateTimeString(),
+            'count' => $results->count(),
+        ]);
+
+        return $results;
     }
 
     /**

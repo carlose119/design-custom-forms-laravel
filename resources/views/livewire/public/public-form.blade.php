@@ -1,4 +1,16 @@
 <div>
+    @php
+        $primaryColor = $brandPrimaryColor ?? '#3B82F6';
+        $bgColor = $brandBackgroundColor ?? '#FFFFFF';
+    @endphp
+
+    <style>
+        :root {
+            --form-primary-color: {{ $primaryColor }};
+            --form-bg-color: {{ $bgColor }};
+        }
+    </style>
+
     @if ($submitted)
         <section data-testid="thank-you" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Thank you</h1>
@@ -36,8 +48,11 @@
                 <p class="text-sm">This is a preview. The form is not accepting submissions.</p>
             </div>
         @endif
-        <article class="bg-white shadow rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-6">
+        <article class="bg-white shadow rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-6" style="background-color: var(--form-bg-color)">
             <header>
+                @if ($brandLogoUrl)
+                    <img src="{{ $brandLogoUrl }}" alt="Form logo" class="brand-logo h-12 mb-4" data-testid="brand-logo">
+                @endif
                 <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">{{ $form->title }}</h1>
                 @if ($form->description)
                     <p class="mt-1 text-sm sm:text-base text-gray-700">{{ $form->description }}</p>
@@ -193,7 +208,8 @@
                         type="submit"
                         wire:loading.attr="disabled"
                         wire:target="submit"
-                        class="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm sm:text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="inline-flex justify-center rounded-md border border-transparent px-4 py-2 text-sm sm:text-base font-medium text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        style="background-color: var(--form-primary-color)"
                     >
                         <span wire:loading.remove wire:target="submit">Submit</span>
                         <span wire:loading wire:target="submit">Submitting...</span>
