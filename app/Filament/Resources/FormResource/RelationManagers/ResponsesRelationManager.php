@@ -5,6 +5,7 @@ namespace App\Filament\Resources\FormResource\RelationManagers;
 use App\Filament\Resources\FormResource;
 use App\Models\ResponseValue;
 use App\Support\ResponseValueFormatter;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -68,6 +69,7 @@ class ResponsesRelationManager extends RelationManager
                             ->keyLabel('Key')
                             ->valueLabel('Value'),
                     ])),
+                DeleteAction::make(),
             ]);
     }
 }

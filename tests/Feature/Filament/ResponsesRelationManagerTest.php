@@ -174,3 +174,79 @@ it('denies a creator access to another creator form (Cross-creator denied)', fun
 
     expect($response->status())->toBeIn([403, 404]);
 });
+
+/*
+|--------------------------------------------------------------------------
+| v1-1 — Delete response action (Feature)
+|--------------------------------------------------------------------------
+| Covers the per-row delete action on ResponsesRelationManager:
+|  - DeleteAction visible to the form owner
+|  - Non-owner cannot reach the form (scoped query denies access)
+|  - Owner can delete a response; its ResponseValue rows are cascade-removed
+*/
+
+it('renders a delete action on each response row for the owner (Delete action visible to owner)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+    $response = Response::factory()->for($form)->create();
+
+    Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ])
+        ->assertTableActionVisible('delete', $response);
+});
+
+it('hides the delete action for a non-owner response (Delete action hidden for non-owner)', function () {
+    $owner = User::factory()->create();
+    $intruder = User::factory()->create();
+    $form = Form::factory()->for($owner)->create();
+    $response = Response::factory()->for($form)->create();
+
+    Livewire::actingAs($intruder)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ])
+        ->assertTableActionHidden('delete', $response);
+});
+
+it('lets the owner delete a response and cascade-removes its ResponseValues (Owner delete cascades values)', function () {
+    $user = User::factory()->create();
+    $form = Form::factory()->for($user)->create();
+    $field = FormField::factory()->for($form)->create(['label' => 'Name', 'type' => 'text', 'sort_order' => 1]);
+
+    $response = Response::factory()->for($form)->create();
+    ResponseValue::factory()->for($response)->for($field, 'formField')->create(['value' => 'answer']);
+
+    Livewire::actingAs($user)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ])
+        ->callTableAction('delete', $response)
+        ->assertHasNoTableActionErrors();
+
+    expect(Response::find($response->id))->toBeNull()
+        ->and(ResponseValue::where('response_id', $response->id)->count())->toBe(0);
+});
+
+it('refuses to delete a response when the acting user is not the form owner (Non-owner delete denied)', function () {
+    $owner = User::factory()->create();
+    $intruder = User::factory()->create();
+    $form = Form::factory()->for($owner)->create();
+    $response = Response::factory()->for($form)->create();
+
+    // The DeleteAction is hidden for non-owners because ResponsePolicy::delete
+    // returns false, so it cannot be invoked through the UI. This guards the
+    // behavior in tandem with the unit-level ResponsePolicyTest.
+    Livewire::actingAs($intruder)
+        ->test(ResponsesRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => EditForm::class,
+        ])
+        ->assertTableActionHidden('delete', $response);
+
+    expect(Response::find($response->id))->not->toBeNull();
+});
