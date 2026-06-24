@@ -24,6 +24,11 @@
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Response limit reached</h1>
             <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form has reached its response limit.' }}</p>
         </section>
+    @elseif ($hasSubmitted)
+        <section data-testid="already-submitted" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
+            <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Ya has enviado una respuesta</h1>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">Gracias por tu participación.</p>
+        </section>
     @else
         @if($preview)
             <div class="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-md mb-4" role="alert">

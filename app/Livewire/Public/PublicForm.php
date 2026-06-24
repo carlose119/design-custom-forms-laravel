@@ -10,6 +10,7 @@ use App\Models\FormField;
 use App\Models\Response;
 use App\Models\ResponseValue;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -69,6 +70,11 @@ class PublicForm extends Component
     public array $fieldVisibility = [];
 
     /**
+     * Whether the user has already submitted a response to this form (single_response).
+     */
+    public bool $hasSubmitted = false;
+
+    /**
      * Bind the form by slug. Throws a ModelNotFoundException when the slug
      * does not exist; the route layer translates that to a 404. For a
      * published form, compute the vigencia/cupo reason so the view can
@@ -80,6 +86,7 @@ class PublicForm extends Component
         $this->form = Form::where('slug', $slug)->firstOrFail();
         $this->refreshAvailabilityState();
         $this->initFieldVisibility();
+        $this->checkSingleResponse();
     }
 
     /**
@@ -154,6 +161,17 @@ class PublicForm extends Component
 
         $this->validate();
 
+        // Single response check: if the form has single_response enabled,
+        // check for a cookie indicating the user has already submitted.
+        if ($this->form->single_response) {
+            $cookieName = "form_response_{$this->form->id}";
+            if (request()->cookies->has($cookieName)) {
+                throw ValidationException::withMessages([
+                    'form' => __('Ya has enviado una respuesta para este formulario'),
+                ]);
+            }
+        }
+
         $key = "public-form:{$this->slug}:".request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, 10)) {
@@ -208,6 +226,11 @@ class PublicForm extends Component
                 $form->close();
             }
         });
+
+        // Set cookie for single_response forms to track submission
+        if ($this->form->single_response) {
+            Cookie::queue("form_response_{$this->form->id}", '1', 60 * 24 * 30); // 30 days
+        }
 
         // Email notification: fire-and-forget after persist. Failure MUST
         // NOT prevent the response from being saved.
@@ -307,6 +330,20 @@ class PublicForm extends Component
     }
 
     /**
+     * Check if the user has already submitted a response for this form (single_response).
+     */
+    public function checkSingleResponse(): void
+    {
+        if ($this->form === null || ! $this->form->single_response) {
+            $this->hasSubmitted = false;
+            return;
+        }
+
+        $cookieName = "form_response_{$this->form->id}";
+        $this->hasSubmitted = request()->cookies->has($cookieName);
+    }
+
+    /**
      * Evaluate conditional_rules for every field that has them enabled.
      *
      * For each field with enabled conditional_rules, the field is shown or
@@ -386,6 +423,7 @@ class PublicForm extends Component
             'notAvailable' => $this->form !== null
                 && $this->form->status !== FormStatus::Published,
             'availabilityState' => $this->availabilityState,
+            'hasSubmitted' => $this->hasSubmitted,
         ]);
     }
 }

@@ -116,6 +116,10 @@ class FormResource extends Resource
                             ->label('Email notification on new response')
                             ->helperText('Send an email when a response is submitted.')
                             ->default(true),
+                        Toggle::make('single_response')
+                            ->label('Single response per respondent')
+                            ->helperText('Limit each respondent to one submission using a browser cookie.')
+                            ->default(false),
                         Textarea::make('closure_message')
                             ->label('Closure message')
                             ->helperText('Custom message shown when the form is not available. Leave blank for default.')
