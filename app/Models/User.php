@@ -38,6 +38,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     }
 
     /**
+     * The social login providers linked to this creator.
+     */
+    public function socialProviders(): HasMany
+    {
+        return $this->hasMany(SocialiteProvider::class);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

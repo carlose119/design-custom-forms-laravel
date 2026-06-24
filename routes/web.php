@@ -1,8 +1,15 @@
 <?php
 
 use App\Http\Controllers\PreviewController;
+use App\Http\Controllers\SocialiteController;
 use App\Livewire\Public\PublicForm;
 use Illuminate\Support\Facades\Route;
+
+// Social login — open to unauthenticated visitors.
+Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])
+    ->name('socialite.redirect');
+Route::get('/auth/{provider}/callback', [SocialiteController::class, 'callback'])
+    ->name('socialite.callback');
 
 Route::get('/', function () {
     return view('public.home');
