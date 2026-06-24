@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-#[Fillable(['user_id', 'title', 'description', 'status', 'validation_rules', 'opens_at', 'closes_at', 'max_responses', 'notify_on_response'])]
+#[Fillable(['user_id', 'title', 'description', 'status', 'validation_rules', 'opens_at', 'closes_at', 'max_responses', 'notify_on_response', 'closure_message'])]
 class Form extends Model
 {
     /** @use HasFactory<FormFactory> */

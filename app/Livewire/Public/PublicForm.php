@@ -219,11 +219,15 @@ class PublicForm extends Component
 
     /**
      * Map a form's current state to the user-facing rejection message
-     * shown for the distinct reasons. The reason ordering matches the
-     * render branches in `refreshAvailabilityState()`.
+     * shown for the distinct reasons. Uses the custom closure_message
+     * when set, falling back to default messages.
      */
     private static function messageFor(Form $form): string
     {
+        if ($form->closure_message) {
+            return $form->closure_message;
+        }
+
         if ($form->validityState() === 'not_yet_open') {
             return __('This form is not yet open.');
         }

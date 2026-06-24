@@ -7,22 +7,22 @@
     @elseif ($notAvailable)
         <section data-testid="not-available" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Form not available</h1>
-            <p class="mt-2 text-sm sm:text-base text-gray-700">This form is not currently accepting responses.</p>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form is not currently accepting responses.' }}</p>
         </section>
     @elseif ($availabilityState === 'not_yet_open')
         <section data-testid="not-yet-open" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Not yet open</h1>
-            <p class="mt-2 text-sm sm:text-base text-gray-700">This form is not yet open.</p>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form is not yet open.' }}</p>
         </section>
     @elseif ($availabilityState === 'window_closed')
         <section data-testid="window-closed" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Form closed</h1>
-            <p class="mt-2 text-sm sm:text-base text-gray-700">This form is closed.</p>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form is closed.' }}</p>
         </section>
     @elseif ($availabilityState === 'cupo_reached')
         <section data-testid="cupo-reached" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Response limit reached</h1>
-            <p class="mt-2 text-sm sm:text-base text-gray-700">This form has reached its response limit.</p>
+            <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form has reached its response limit.' }}</p>
         </section>
     @else
         @if($preview)

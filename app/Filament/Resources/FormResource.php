@@ -30,6 +30,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
 use function Livewire\store;
@@ -105,7 +107,7 @@ class FormResource extends Resource
                     ]),
 
                 Section::make('Settings')
-                    ->description('Notification preferences for this form.')
+                    ->description('Notification preferences and custom messages for this form.')
                     ->columns(2)
                     ->columnSpanFull()
                     ->schema([
@@ -113,6 +115,12 @@ class FormResource extends Resource
                             ->label('Email notification on new response')
                             ->helperText('Send an email when a response is submitted.')
                             ->default(true),
+                        Textarea::make('closure_message')
+                            ->label('Closure message')
+                            ->helperText('Custom message shown when the form is not available. Leave blank for default.')
+                            ->maxLength(65535)
+                            ->nullable()
+                            ->columnSpanFull(),
                     ]),
 
                 Repeater::make('fields')
@@ -386,9 +394,25 @@ class FormResource extends Resource
             ->label('Export to Excel')
             ->icon('heroicon-o-arrow-down-tray')
             ->authorize('view')
-            ->action(function (Form $record, Action $action) {
+            ->form([
+                DateTimePicker::make('from')
+                    ->label('From')
+                    ->placeholder('No start date')
+                    ->native(false)
+                    ->seconds(false),
+                DateTimePicker::make('to')
+                    ->label('Until')
+                    ->placeholder('No end date')
+                    ->native(false)
+                    ->seconds(false),
+            ])
+            ->action(function (Form $record, Action $action, array $data) {
+                \Log::info('Export action called with data:', $data);
                 $filename = self::exportFilename($record);
-                $content = Excel::raw(new ResponseExport($record), \Maatwebsite\Excel\Excel::XLSX);
+                $from = $data['from'] ? Carbon::parse($data['from']) : null;
+                $to = $data['to'] ? Carbon::parse($data['to']) : null;
+                $content = Excel::raw(new ResponseExport($record, $from, $to), \Maatwebsite\Excel\Excel::XLSX);
+                \Log::info('Export content length:', ['length' => strlen($content)]);
 
                 store($action->getLivewire())->set('download', [
                     'name' => $filename,
