@@ -25,6 +25,12 @@
             <p class="mt-2 text-sm sm:text-base text-gray-700">This form has reached its response limit.</p>
         </section>
     @else
+        @if($preview)
+            <div class="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-md mb-4" role="alert">
+                <strong class="font-semibold">Preview Mode</strong>
+                <p class="text-sm">This is a preview. The form is not accepting submissions.</p>
+            </div>
+        @endif
         <article class="bg-white shadow rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-6">
             <header>
                 <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">{{ $form->title }}</h1>
@@ -164,15 +170,17 @@
                     </div>
                 @endforeach
 
-                <button
-                    type="submit"
-                    wire:loading.attr="disabled"
-                    wire:target="submit"
-                    class="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm sm:text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <span wire:loading.remove wire:target="submit">Submit</span>
-                    <span wire:loading wire:target="submit">Submitting...</span>
-                </button>
+                @if(! $preview)
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        wire:target="submit"
+                        class="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm sm:text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <span wire:loading.remove wire:target="submit">Submit</span>
+                        <span wire:loading wire:target="submit">Submitting...</span>
+                    </button>
+                @endif
             </form>
         </article>
     @endif

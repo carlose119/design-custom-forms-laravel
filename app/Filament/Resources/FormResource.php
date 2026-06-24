@@ -10,6 +10,7 @@ use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
 use App\Models\Form;
+use App\Models\FormField;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -298,6 +299,20 @@ class FormResource extends Resource
     }
 
     /**
+     * Reusable "preview" action: opens the preview route in a new tab.
+     */
+    public static function previewAction(): Action
+    {
+        return Action::make('preview')
+            ->label('Preview')
+            ->icon('heroicon-o-eye')
+            ->color('gray')
+            ->authorize('update')
+            ->url(fn (Form $record): string => route('forms.preview', $record->id))
+            ->openUrlInNewTab();
+    }
+
+    /**
      * Build the export filename using the form's slug and the current date
      * (ISO Y-m-d) so files sort lexicographically. Centralized here so the
      * two header mounts and the test all use the same builder.
@@ -309,7 +324,7 @@ class FormResource extends Resource
 
     /**
      * Whether the given field type accepts the text/email length + pattern
-     * overlay keys. Mirrors the keys {@see \App\Models\FormField::getValidationRules()}
+     * overlay keys. Mirrors the keys {@see FormField::getValidationRules()}
      * reads from `validation_rules`; kept in sync by referencing the enum
      * values so adding a new text-like type updates both call sites.
      */

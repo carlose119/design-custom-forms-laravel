@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
+use App\Livewire\Public\PublicForm;
 use Database\Factories\FormFieldFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -98,7 +99,7 @@ class FormField extends Model
      * every applicable overlay key from `validation_rules`.
      *
      * The required/nullable prefix is layered on top by the consumer
-     * (e.g. {@see \App\Livewire\Public\PublicForm::rulesFor()}) because
+     * (e.g. {@see PublicForm::rulesFor()}) because
      * that is a form-level concern (whether the field is required is
      * already on the column, but the prefix must be the FIRST rule in the
      * chain, which this method does not own).

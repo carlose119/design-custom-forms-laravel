@@ -6,6 +6,7 @@ use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
 use App\Mail\NewResponseMail;
 use App\Models\Form;
+use App\Models\FormField;
 use App\Models\Response;
 use App\Models\ResponseValue;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -241,7 +242,7 @@ class PublicForm extends Component
     /**
      * Build the rules for a single field, combining the required-or-nullable
      * prefix with the field's type base rule and every applicable overlay
-     * from `validation_rules` (delegated to {@see \App\Models\FormField::getValidationRules()}).
+     * from `validation_rules` (delegated to {@see FormField::getValidationRules()}).
      *
      * The checkbox type keeps its per-value closure: that constraint is not
      * expressible through the model method, which would otherwise need to
@@ -287,6 +288,7 @@ class PublicForm extends Component
         $this->refreshAvailabilityState();
 
         return view('livewire.public.public-form', [
+            'preview' => false,
             'notAvailable' => $this->form !== null
                 && $this->form->status !== FormStatus::Published,
             'availabilityState' => $this->availabilityState,

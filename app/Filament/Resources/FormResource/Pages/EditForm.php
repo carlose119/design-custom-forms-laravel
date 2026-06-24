@@ -13,6 +13,7 @@ class EditForm extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            FormResource::previewAction(),
             FormResource::exportResponsesAction(),
             FormResource::publishAction(),
             FormResource::pauseAction(),
