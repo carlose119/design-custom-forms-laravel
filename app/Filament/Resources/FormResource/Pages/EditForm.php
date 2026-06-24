@@ -18,6 +18,7 @@ class EditForm extends EditRecord
         return [
             FormResource::previewAction(),
             FormResource::exportResponsesAction(),
+            FormResource::exportCsvAction(),
             FormResource::publishAction(),
             FormResource::pauseAction(),
             FormResource::closeAction(),

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
+use App\Exports\ResponseCsvExport;
 use App\Exports\ResponseExport;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
@@ -385,6 +386,15 @@ class FormResource extends Resource
     }
 
     /**
+     * Build the CSV export filename using the form's slug and the current
+     * date (ISO Y-m-d) so files sort lexicographically.
+     */
+    public static function exportCsvFilename(Form $form): string
+    {
+        return 'form-'.$form->slug.'-responses-'.now()->format('Y-m-d').'.csv';
+    }
+
+    /**
      * Whether the given field type accepts the text/email length + pattern
      * overlay keys. Mirrors the keys {@see FormField::getValidationRules()}
      * reads from `validation_rules`; kept in sync by referencing the enum
@@ -472,6 +482,53 @@ class FormResource extends Resource
                     'name' => $filename,
                     'content' => base64_encode($content),
                     'contentType' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ]);
+
+                $action->getLivewire()->skipRender();
+
+                return null;
+            });
+    }
+
+    /**
+     * Reusable CSV export action: triggers a synchronous .csv download of
+     * the form's responses via {@see ResponseCsvExport}. Authorized by the
+     * `view` ability so the cross-creator cascade (RNF-13) is reused.
+     *
+     * Follows the same pattern as {@see exportResponsesAction()} but
+     * generates CSV instead of XLSX.
+     */
+    public static function exportCsvAction(): Action
+    {
+        return Action::make('exportCsv')
+            ->label('Export to CSV')
+            ->icon('heroicon-o-arrow-down-tray')
+            ->authorize('view')
+            ->form([
+                DateTimePicker::make('from')
+                    ->label('From')
+                    ->placeholder('No start date')
+                    ->native(false)
+                    ->seconds(false),
+                DateTimePicker::make('to')
+                    ->label('Until')
+                    ->placeholder('No end date')
+                    ->native(false)
+                    ->seconds(false),
+            ])
+            ->action(function (Form $record, Action $action, array $data) {
+                \Log::info('CSV Export action called with data:', $data);
+                $filename = self::exportCsvFilename($record);
+                $from = $data['from'] ? Carbon::parse($data['from']) : null;
+                $to = $data['to'] ? Carbon::parse($data['to']) : null;
+                $export = new ResponseCsvExport($record, $from, $to);
+                $content = $export->getCsvContent();
+                \Log::info('CSV Export content length:', ['length' => strlen($content)]);
+
+                store($action->getLivewire())->set('download', [
+                    'name' => $filename,
+                    'content' => base64_encode($content),
+                    'contentType' => 'text/csv',
                 ]);
 
                 $action->getLivewire()->skipRender();
