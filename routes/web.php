@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EmbedController;
 use App\Http\Controllers\PreviewController;
 use App\Http\Controllers\SocialiteController;
 use App\Livewire\Public\PublicForm;
@@ -19,6 +20,10 @@ Route::get('/', function () {
 // PublicForm Livewire component which 404s on missing slugs and shows
 // a "not available" view for non-published forms.
 Route::get('/f/{slug}', PublicForm::class)->name('public.form');
+
+// Embed route — renders the form in a minimal layout suitable for iframe
+// embedding on external sites. Sets headers to allow framing from any origin.
+Route::get('/embed/{slug}', [EmbedController::class, 'show'])->name('embed.form');
 
 // Form preview — authenticated, creator-only. Renders the same public
 // form view but in preview mode (no submit, no availability check).

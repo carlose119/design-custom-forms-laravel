@@ -31,6 +31,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\ActionSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -418,6 +419,35 @@ class FormResource extends Resource
             ->authorize('update')
             ->url(fn (Form $record): string => route('forms.preview', $record->id))
             ->openUrlInNewTab();
+    }
+
+    /**
+     * Reusable "embed" action: shows a modal with the iframe embed code
+     * for the form, ready to copy and paste into external websites.
+     */
+    public static function embedAction(): Action
+    {
+        return Action::make('embed')
+            ->label('Get Embed Code')
+            ->icon('heroicon-o-code-bracket')
+            ->color('gray')
+            ->authorize('update')
+            ->modalHeading('Embed Code')
+            ->modalDescription('Copy the code below to embed this form on an external website.')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->form([
+                \Filament\Forms\Components\Textarea::make('embed_code')
+                    ->label('Embed Code')
+                    ->rows(3)
+                    ->disabled()
+                    ->default(fn (Form $record): string => '<iframe src="'.url('/embed/'.$record->slug).'" width="100%" height="600" frameborder="0"></iframe>'),
+                \Filament\Forms\Components\Textarea::make('embed_url')
+                    ->label('Direct URL')
+                    ->rows(1)
+                    ->disabled()
+                    ->default(fn (Form $record): string => url('/embed/'.$record->slug)),
+            ]);
     }
 
     /**
