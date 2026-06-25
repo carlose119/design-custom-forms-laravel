@@ -6,6 +6,7 @@ use App\Enums\FormFieldType;
 use App\Enums\FormStatus;
 use App\Exports\ResponseCsvExport;
 use App\Exports\ResponseExport;
+use App\Filament\Resources\FormResource\Pages\Analytics;
 use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
@@ -653,6 +654,7 @@ class FormResource extends Resource
             'index' => ListForms::route('/'),
             'create' => CreateForm::route('/create'),
             'edit' => EditForm::route('/{record}/edit'),
+            'analytics' => Analytics::route('/{record}/analytics'),
         ];
     }
 }
