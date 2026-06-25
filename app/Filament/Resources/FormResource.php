@@ -12,6 +12,7 @@ use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
 use App\Models\Form;
 use App\Models\FormField;
+use App\Models\FormTemplate;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -59,6 +60,21 @@ class FormResource extends Resource
         return $schema
             ->columns(2)
             ->components([
+                Select::make('template_id')
+                    ->label('Start from template')
+                    ->options(fn () => FormTemplate::active()->pluck('name', 'id'))
+                    ->placeholder('No template — build from scratch')
+                    ->searchable()
+                    ->nullable()
+                    ->columnSpanFull()
+                    ->visible(fn (?string $operation): bool => $operation === 'create')
+                    ->rule(function () {
+                        return function (string $attribute, mixed $value, \Closure $fail): void {
+                            if ($value !== null && ! FormTemplate::active()->find($value)) {
+                                $fail('The selected template is not available.');
+                            }
+                        };
+                    }),
                 TextInput::make('title')
                     ->required()
                     ->maxLength(255)
