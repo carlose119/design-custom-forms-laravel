@@ -19,6 +19,7 @@ class EditForm extends EditRecord
             FormResource::previewAction(),
             FormResource::embedAction(),
             FormResource::qrCodeAction(),
+            FormResource::apiTokenAction(),
             FormResource::exportResponsesAction(),
             FormResource::exportCsvAction(),
             FormResource::publishAction(),

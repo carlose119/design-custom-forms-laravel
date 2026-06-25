@@ -15,6 +15,7 @@ use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormTemplate;
+use App\Models\User;
 use App\Services\QrCodeGenerator;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -28,6 +29,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -454,6 +456,60 @@ class FormResource extends Resource
                     'url' => $url,
                     'filename' => 'form-'.$record->slug.'-qr.svg',
                 ]);
+            });
+    }
+
+    /**
+     * Reusable "API Token" action: lets the creator mint a personal
+     * access token (Sanctum) for the v1 REST API. The modal asks for
+     * a human-readable name (e.g. "Zapier integration") so the token
+     * is identifiable later in the database.
+     *
+     * The plaintext token is returned exactly once via a Filament
+     * notification (the modal is form-only — the token is NEVER
+     * persisted in plaintext). Sanctum stores the SHA-256 hash on
+     * the user, so the plaintext cannot be recovered after the
+     * notification is dismissed. The creator must copy the token
+     * immediately and store it in their secret manager of choice.
+     *
+     * Available for any form regardless of status — the token
+     * authorizes API access to the creator's own account, not the
+     * form itself, so a draft form can still issue tokens.
+     */
+    public static function apiTokenAction(): Action
+    {
+        return Action::make('apiToken')
+            ->label('API Token')
+            ->icon('heroicon-o-key')
+            ->color('gray')
+            ->authorize('view')
+            ->modalHeading('Generate API Token')
+            ->modalDescription('Mint a personal access token to access this form\'s data via the REST API. The plaintext token is shown only once.')
+            ->modalSubmitActionLabel('Generate Token')
+            ->form([
+                TextInput::make('name')
+                    ->label('Token name')
+                    ->placeholder('e.g. Zapier integration')
+                    ->helperText('A human-readable label so you can identify this token later.')
+                    ->required()
+                    ->maxLength(255),
+            ])
+            ->action(function (array $data) {
+                /** @var User $user */
+                $user = auth()->user();
+
+                // createToken returns a NewAccessToken whose
+                // `plainTextToken` property is the only handle the
+                // creator will ever have to the token. The DB row
+                // stores the SHA-256 hash only.
+                $newToken = $user->createToken($data['name']);
+
+                Notification::make()
+                    ->success()
+                    ->title('API Token Generated')
+                    ->body('Copy this token now — it will not be shown again. Token: '.$newToken->plainTextToken)
+                    ->persistent()
+                    ->send();
             });
     }
 
