@@ -36,7 +36,7 @@
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Response limit reached</h1>
             <p class="mt-2 text-sm sm:text-base text-gray-700">{{ $form->closure_message ?? 'This form has reached its response limit.' }}</p>
         </section>
-    @elseif ($hasSubmitted)
+    @elseif ($hasSubmitted ?? false)
         <section data-testid="already-submitted" class="bg-white shadow rounded-lg p-4 sm:p-6 text-center">
             <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">Ya has enviado una respuesta</h1>
             <p class="mt-2 text-sm sm:text-base text-gray-700">Gracias por tu participación.</p>
@@ -50,7 +50,7 @@
         @endif
         <article class="bg-white shadow rounded-lg p-4 sm:p-6 space-y-4 sm:space-y-6" style="background-color: var(--form-bg-color)">
             <header>
-                @if ($brandLogoUrl)
+                @if ($brandLogoUrl ?? null)
                     <img src="{{ $brandLogoUrl }}" alt="Form logo" class="brand-logo h-12 mb-4" data-testid="brand-logo">
                 @endif
                 <h1 class="text-xl sm:text-2xl font-semibold text-gray-900">{{ $form->title }}</h1>
