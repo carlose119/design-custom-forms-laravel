@@ -10,10 +10,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'validation_rules', 'conditional_rules', 'sort_order'])]
+#[Fillable(['form_id', 'type', 'label', 'key', 'help_text', 'is_required', 'options', 'validation_rules', 'conditional_rules', 'sort_order', 'allowed_mimes', 'max_file_size'])]
 class FormField extends Model
 {
     /** @use HasFactory<FormFieldFactory> */
@@ -80,6 +81,35 @@ class FormField extends Model
     }
 
     /**
+     * The translations for this field (V4 — multi-language).
+     */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(FormFieldTranslation::class);
+    }
+
+    /**
+     * Convert a MIME type to its corresponding file extension.
+     */
+    private static function mimeTypeToExtension(string $mimeType): ?string
+    {
+        $mimeMap = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+            'application/pdf' => 'pdf',
+            'application/msword' => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+            'application/vnd.ms-excel' => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+            'text/plain' => 'txt',
+        ];
+
+        return $mimeMap[$mimeType] ?? null;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -92,6 +122,7 @@ class FormField extends Model
             'is_required' => 'boolean',
             'validation_rules' => 'array',
             'conditional_rules' => 'array',
+            'allowed_mimes' => 'array',
         ];
     }
 
@@ -123,6 +154,7 @@ class FormField extends Model
                 Rule::in(array_keys($this->options ?? [])),
             ],
             FormFieldType::Checkbox => ['array'],
+            FormFieldType::File => ['file'],
             default => ['string'],
         };
 
@@ -147,6 +179,25 @@ class FormField extends Model
             }
             if (isset($rules['max_value'])) {
                 $overlays[] = 'max:'.$rules['max_value'];
+            }
+        }
+
+        if ($this->type === FormFieldType::File) {
+            if (! empty($this->allowed_mimes)) {
+                // Convert MIME types to file extensions for Laravel's mimes rule
+                $extensions = [];
+                foreach ($this->allowed_mimes as $mime) {
+                    $ext = self::mimeTypeToExtension($mime);
+                    if ($ext) {
+                        $extensions[] = $ext;
+                    }
+                }
+                if (! empty($extensions)) {
+                    $overlays[] = 'mimes:'.implode(',', $extensions);
+                }
+            }
+            if ($this->max_file_size !== null) {
+                $overlays[] = 'max:'.$this->max_file_size;
             }
         }
 

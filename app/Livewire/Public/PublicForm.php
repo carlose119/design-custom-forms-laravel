@@ -7,6 +7,8 @@ use App\Enums\FormStatus;
 use App\Mail\NewResponseMail;
 use App\Models\Form;
 use App\Models\FormField;
+use App\Models\FormTranslation;
+use App\Models\FormFieldTranslation;
 use App\Models\Response;
 use App\Models\ResponseValue;
 use App\Services\WebhookDispatcher;
@@ -15,10 +17,12 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Public, unauthenticated Livewire page that renders a published Form and
@@ -32,6 +36,7 @@ use Livewire\Component;
 #[Layout('layouts.public')]
 class PublicForm extends Component
 {
+    use WithFileUploads;
     /**
      * The slug from the URL, kept for the rate-limit key.
      */
@@ -83,21 +88,173 @@ class PublicForm extends Component
     public ?string $brandLogoUrl = null;
 
     /**
+     * Current locale for translations (V4 — multi-language).
+     * Set via query param, session, or Accept-Language header.
+     */
+    public string $locale = 'es';
+
+    /**
      * Bind the form by slug. Throws a ModelNotFoundException when the slug
-     * does not exist; the route layer translates that to a 404. For a
+     * does not exist; the route layer translates that to a404. For a
      * published form, compute the vigencia/cupo reason so the view can
      * branch on the distinct reason and the submit() handler can re-check.
      */
-    public function mount(string $slug): void
+    public function mount(string $slug, ?string $locale = null): void
     {
         $this->slug = $slug;
         $this->form = Form::where('slug', $slug)->firstOrFail();
         $this->brandPrimaryColor = $this->form->brand_primary_color;
         $this->brandBackgroundColor = $this->form->brand_background_color;
         $this->brandLogoUrl = $this->form->brand_logo_url;
+
+        // V4 — Detect locale: explicit param > browser header > default 'es'
+        $this->locale = $locale
+            ?? $this->detectBrowserLocale()
+            ?? 'es';
+
         $this->refreshAvailabilityState();
         $this->initFieldVisibility();
         $this->checkSingleResponse();
+    }
+
+    /**
+     * Detect the preferred locale from the browser's Accept-Language header.
+     * Returns the first matching supported locale or null if none match.
+     */
+    private function detectBrowserLocale(): ?string
+    {
+        $supported = ['es', 'en', 'pt'];
+        $acceptLanguage = request()->header('Accept-Language', '');
+
+        if (empty($acceptLanguage)) {
+            return null;
+        }
+
+        // Parse Accept-Language header: "en-US,en;q=0.9,es;q=0.8"
+        $languages = explode(',', $acceptLanguage);
+        foreach ($languages as $lang) {
+            $code = strtolower(trim(explode(';', $lang)[0]));
+            // Extract base language (e.g., 'en' from 'en-us')
+            $base = explode('-', $code)[0];
+            if (in_array($base, $supported, true)) {
+                return $base;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the resolved translation for the current locale.
+     * Returns the translated title, or falls back to the default title.
+     */
+    public function getTranslatedTitleAttribute(): string
+    {
+        if ($this->form === null) {
+            return '';
+        }
+
+        if ($this->locale === 'es') {
+            return $this->form->title;
+        }
+
+        $translation = $this->form->translations()
+            ->where('locale', $this->locale)
+            ->first();
+
+        return $translation?->title ?? $this->form->title;
+    }
+
+    /**
+     * Get the resolved translation for the current locale.
+     * Returns the translated description, or falls back to the default.
+     */
+    public function getTranslatedDescriptionAttribute(): ?string
+    {
+        if ($this->form === null) {
+            return null;
+        }
+
+        if ($this->locale === 'es') {
+            return $this->form->description;
+        }
+
+        $translation = $this->form->translations()
+            ->where('locale', $this->locale)
+            ->first();
+
+        return $translation?->description ?? $this->form->description;
+    }
+
+    /**
+     * Get the translated label for a specific field.
+     */
+    public function getTranslatedLabel(FormField $field): string
+    {
+        if ($this->locale === 'es') {
+            return $field->label;
+        }
+
+        $translation = $field->translations()
+            ->where('locale', $this->locale)
+            ->first();
+
+        return $translation?->label ?? $field->label;
+    }
+
+    /**
+     * Get the translated help text for a specific field.
+     */
+    public function getTranslatedHelpText(FormField $field): ?string
+    {
+        if ($this->locale === 'es') {
+            return $field->help_text;
+        }
+
+        $translation = $field->translations()
+            ->where('locale', $this->locale)
+            ->first();
+
+        return $translation?->help_text ?? $field->help_text;
+    }
+
+    /**
+     * Get the list of available locales for this form (default 'es' + any translations).
+     *
+     * @return array<string, string>
+     */
+    public function getAvailableLocales(): array
+    {
+        $locales = ['es' => 'ES'];
+
+        $localeNames = [
+            'en' => 'EN',
+            'pt' => 'PT',
+        ];
+
+        if ($this->form !== null) {
+            $translationLocales = $this->form->translations()
+                ->pluck('locale')
+                ->toArray();
+
+            foreach ($translationLocales as $loc) {
+                $locales[$loc] = $localeNames[$loc] ?? strtoupper($loc);
+            }
+        }
+
+        return $locales;
+    }
+
+    /**
+     * Switch the form's locale (V4 — multi-language).
+     * Called from the language switcher buttons.
+     */
+    public function switchLocale(string $locale): void
+    {
+        $available = array_keys($this->getAvailableLocales());
+        if (in_array($locale, $available, true)) {
+            $this->locale = $locale;
+        }
     }
 
     /**
@@ -218,6 +375,13 @@ class PublicForm extends Component
             foreach ($form->fields as $field) {
                 $key = "field_{$field->id}";
                 $value = $this->data[$key] ?? null;
+
+                // Handle file uploads: store the file and save the path
+                if ($field->type === FormFieldType::File && $value !== null) {
+                    $file = $value;
+                    $path = $file->store("uploads/forms/{$form->id}/{$field->id}", 'local');
+                    $value = $path;
+                }
 
                 // The ResponseValue model mutator JSON-encodes arrays
                 // (checkbox selections) and stores strings verbatim.
@@ -441,6 +605,32 @@ class PublicForm extends Component
         $this->refreshAvailabilityState();
         $this->evaluateConditions();
 
+        // Compute translations inline to ensure locale changes are reflected
+        $translatedTitle = $this->form?->title ?? '';
+        $translatedDescription = $this->form?->description;
+        $translatedFieldLabels = [];
+        $translatedFieldHelpTexts = [];
+
+        if ($this->form && $this->locale !== 'es') {
+            $formTranslation = $this->form->translations()
+                ->where('locale', $this->locale)
+                ->first();
+            if ($formTranslation) {
+                $translatedTitle = $formTranslation->title;
+                $translatedDescription = $formTranslation->description;
+            }
+
+            foreach ($this->form->fields as $field) {
+                $fieldTranslation = $field->translations()
+                    ->where('locale', $this->locale)
+                    ->first();
+                if ($fieldTranslation) {
+                    $translatedFieldLabels[$field->id] = $fieldTranslation->label;
+                    $translatedFieldHelpTexts[$field->id] = $fieldTranslation->help_text;
+                }
+            }
+        }
+
         return view('livewire.public.public-form', [
             'preview' => false,
             'notAvailable' => $this->form !== null
@@ -450,6 +640,12 @@ class PublicForm extends Component
             'brandPrimaryColor' => $this->brandPrimaryColor,
             'brandBackgroundColor' => $this->brandBackgroundColor,
             'brandLogoUrl' => $this->brandLogoUrl,
+            'locale' => $this->locale,
+            'translatedTitle' => $translatedTitle,
+            'translatedDescription' => $translatedDescription,
+            'translatedFieldLabels' => $translatedFieldLabels,
+            'translatedFieldHelpTexts' => $translatedFieldHelpTexts,
+            'availableLocales' => $this->getAvailableLocales(),
         ]);
     }
 }

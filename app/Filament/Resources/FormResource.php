@@ -199,6 +199,19 @@ class FormResource extends Resource
                         KeyValue::make('options')
                             ->visible(fn (Get $get): bool => FormFieldType::hasOptionsFromValue($get('type')))
                             ->columnSpanFull(),
+                        KeyValue::make('allowed_mimes')
+                            ->label('Allowed MIME types')
+                            ->helperText('e.g. application/pdf, image/jpeg')
+                            ->visible(fn (Get $get): bool => self::isFileType($get('type')))
+                            ->columnSpanFull(),
+                        TextInput::make('max_file_size')
+                            ->label('Max file size')
+                            ->numeric()
+                            ->minValue(1)
+                            ->suffix('KB')
+                            ->nullable()
+                            ->visible(fn (Get $get): bool => self::isFileType($get('type')))
+                            ->columnSpan(1),
 
                         Section::make('Validation')
                             ->description('Optional rules enforced on the public form.')
@@ -603,6 +616,23 @@ class FormResource extends Resource
             : FormFieldType::tryFrom($value);
 
         return $type === FormFieldType::Number;
+    }
+
+    /**
+     * Whether the given field type is the file type, accepting
+     * allowed_mimes and max_file_size configuration.
+     */
+    public static function isFileType(string|FormFieldType|null $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        $type = $value instanceof FormFieldType
+            ? $value
+            : FormFieldType::tryFrom($value);
+
+        return $type === FormFieldType::File;
     }
 
     /**

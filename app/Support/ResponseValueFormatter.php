@@ -34,6 +34,7 @@ final class ResponseValueFormatter
             FormFieldType::Radio, FormFieldType::Select => is_string($value) && array_key_exists($value, $options)
                 ? (string) $options[$value]
                 : (string) $value,
+            FormFieldType::File => is_string($value) ? basename($value) : 'File uploaded',
             default => is_array($value)
                 ? implode(', ', array_map(static fn ($v): string => (string) $v, $value))
                 : (string) $value,

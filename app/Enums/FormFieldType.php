@@ -18,6 +18,7 @@ enum FormFieldType: string
     case Checkbox = 'checkbox';
     case Select = 'select';
     case Date = 'date';
+    case File = 'file';
 
     /**
      * Whether this field type carries a configurable options payload.
