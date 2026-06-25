@@ -14,7 +14,7 @@ use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormTemplate;
-use App\Models\Webhook;
+use App\Services\QrCodeGenerator;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -31,13 +31,12 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\ActionSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
 use function Livewire\store;
@@ -279,6 +278,7 @@ class FormResource extends Resource
                                             $label = $fieldData['label'] ?? "Field #{$id}";
                                             $options[$id] = $label;
                                         }
+
                                         return $options;
                                     })
                                     ->searchable()
@@ -422,6 +422,41 @@ class FormResource extends Resource
     }
 
     /**
+     * Reusable "QR code" action: shows a modal with a scannable QR
+     * code pointing to the form's public URL. The modal exposes the
+     * URL as a copyable input and a one-click SVG download so creators
+     * can print the QR on flyers, posters, etc.
+     *
+     * The QR is generated on demand by {@see QrCodeGenerator}
+     * and rendered as inline SVG, so the modal works for any form
+     * status (draft/published/paused/closed) and stays self-contained —
+     * no extra HTTP route is required.
+     */
+    public static function qrCodeAction(): Action
+    {
+        return Action::make('qrCode')
+            ->label('QR Code')
+            ->icon('heroicon-o-qr-code')
+            ->color('gray')
+            ->authorize('view')
+            ->modalHeading('QR Code')
+            ->modalDescription('Scan this QR code with a mobile device to open the form.')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalContent(function (Form $record): View {
+                $generator = app(QrCodeGenerator::class);
+                $url = url('/f/'.$record->slug);
+
+                return view('filament.forms.actions.qr-code', [
+                    'svg' => $generator->generate($url),
+                    'dataUri' => $generator->dataUri($url),
+                    'url' => $url,
+                    'filename' => 'form-'.$record->slug.'-qr.svg',
+                ]);
+            });
+    }
+
+    /**
      * Reusable "embed" action: shows a modal with the iframe embed code
      * for the form, ready to copy and paste into external websites.
      */
@@ -437,12 +472,12 @@ class FormResource extends Resource
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
             ->form([
-                \Filament\Forms\Components\Textarea::make('embed_code')
+                Textarea::make('embed_code')
                     ->label('Embed Code')
                     ->rows(3)
                     ->disabled()
                     ->default(fn (Form $record): string => '<iframe src="'.url('/embed/'.$record->slug).'" width="100%" height="600" frameborder="0"></iframe>'),
-                \Filament\Forms\Components\Textarea::make('embed_url')
+                Textarea::make('embed_url')
                     ->label('Direct URL')
                     ->rows(1)
                     ->disabled()
