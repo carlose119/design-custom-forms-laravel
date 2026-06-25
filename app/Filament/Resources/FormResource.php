@@ -10,9 +10,11 @@ use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
+use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager;
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormTemplate;
+use App\Models\Webhook;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -353,6 +355,7 @@ class FormResource extends Resource
     {
         return [
             ResponsesRelationManager::class,
+            WebhooksRelationManager::class,
         ];
     }
 

@@ -9,6 +9,7 @@ use App\Models\Form;
 use App\Models\FormField;
 use App\Models\Response;
 use App\Models\ResponseValue;
+use App\Services\WebhookDispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -254,6 +255,18 @@ class PublicForm extends Component
             } catch (\Throwable $e) {
                 report($e);
             }
+        }
+
+        // Webhook notification: fire-and-forget after persist. Failure MUST
+        // NOT prevent the response from being saved (V3).
+        try {
+            $dispatcher = app(WebhookDispatcher::class);
+            $dispatcher->dispatch(
+                $this->form,
+                $this->form->responses()->latest()->first()
+            );
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         $this->submitted = true;

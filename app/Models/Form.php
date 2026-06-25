@@ -58,6 +58,14 @@ class Form extends Model
     }
 
     /**
+     * The webhooks configured for this form (V3).
+     */
+    public function webhooks(): HasMany
+    {
+        return $this->hasMany(Webhook::class);
+    }
+
+    /**
      * Determine the validity-window state from `opens_at` / `closes_at` and
      * the current time. Null dates remove the corresponding constraint
      * (RF-24 / V1.1). Pure — uses `now()` which honours `Carbon::setTestNow()`.
