@@ -16,9 +16,7 @@ use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager
 use App\Mail\FormShareMail;
 use App\Models\Form;
 use App\Models\FormField;
-use App\Models\FormFieldTranslation;
 use App\Models\FormTemplate;
-use App\Models\FormTranslation;
 use App\Models\User;
 use App\Services\QrCodeGenerator;
 use BackedEnum;
@@ -203,13 +201,16 @@ class FormResource extends Resource
                             ->columnSpan(1),
                         Toggle::make('is_required')
                             ->columnSpan(1),
+                        // NOTE: ->visible() doesn't work inside Repeater with
+                        // relationship() for nested JSON keys or reactivity.
+                        // Fields are always visible; users fill what's relevant.
                         KeyValue::make('options')
-                            ->visible(fn (Get $get): bool => FormFieldType::hasOptionsFromValue($get('type')))
+                            ->label('Options')
+                            ->helperText('Key-value pairs for Radio, Checkbox, and Select fields.')
                             ->columnSpanFull(),
                         KeyValue::make('allowed_mimes')
                             ->label('Allowed MIME types')
-                            ->helperText('e.g. application/pdf, image/jpeg')
-                            ->visible(fn (Get $get): bool => self::isFileType($get('type')))
+                            ->helperText('e.g. application/pdf, image/jpeg — for File fields only.')
                             ->columnSpanFull(),
                         TextInput::make('max_file_size')
                             ->label('Max file size')
@@ -217,7 +218,6 @@ class FormResource extends Resource
                             ->minValue(1)
                             ->suffix('KB')
                             ->nullable()
-                            ->visible(fn (Get $get): bool => self::isFileType($get('type')))
                             ->columnSpan(1),
 
                         // ── Validation (flat — Section/Fieldset inside Repeater
@@ -858,7 +858,7 @@ class FormResource extends Resource
                 Notification::make()
                     ->success()
                     ->title('Emails sent')
-                    ->body(count($emails) . ' invitation(s) sent successfully.')
+                    ->body(count($emails).' invitation(s) sent successfully.')
                     ->send();
             });
     }

@@ -127,18 +127,18 @@ it('shows the options editor for a choice field (Visible for select)', function 
         ->assertFormFieldVisible('fields.0.options');
 });
 
-it('hides the options editor for a text field (Hidden for text)', function () {
+it('always shows the options editor (Filament v5 Repeater limitation)', function () {
     $creator = User::factory()->create();
 
     Livewire::actingAs($creator)
         ->test(CreateForm::class)
         ->fillForm([
-            'title' => 'Options hidden',
+            'title' => 'Options always visible',
             'fields' => [
                 ['type' => 'text', 'label' => 'Plain', 'is_required' => false],
             ],
         ])
-        ->assertFormFieldHidden('fields.0.options');
+        ->assertFormFieldIsVisible('fields.0.options');
 });
 
 /*
