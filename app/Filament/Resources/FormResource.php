@@ -335,6 +335,8 @@ class FormResource extends Resource
                         Repeater::make('translations')
                             ->relationship()
                             ->columns(2)
+                            ->collapsible()
+                            ->defaultItems(0)
                             ->schema([
                                 Select::make('locale')
                                     ->options(['en' => 'English', 'pt' => 'Portuguese'])

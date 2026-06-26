@@ -25,7 +25,7 @@ use Livewire\Livewire;
 |   1. register a creator,
 |   2. assert the verification notification is sent and verify the email,
 |   3. log in,
-|   4. create a form with one field per FormFieldType (8/8 coverage),
+|   4. create a form with one field per FormFieldType (9/9 coverage),
 |   5. publish it,
 |   6. GET /f/{slug} (200 + all 8 controls visible),
 |   7. submit a valid public response,
@@ -40,7 +40,7 @@ beforeEach(function () {
     RateLimiter::clear('public-form:__never_matches__:127.0.0.1');
 });
 
-it('runs the full critical flow end to end (Full critical flow completes; Field-Type Render Coverage 8/8)', function () {
+it('runs the full critical flow end to end (Full critical flow completes; Field-Type Render Coverage 9/9)', function () {
     // 1. Register a creator. We use the factory's unverified() state and
     //    trigger the verification notification explicitly — there is no
     //    Filament registration page in this build, so we hit the underlying
@@ -122,6 +122,7 @@ it('runs the full critical flow end to end (Full critical flow completes; Field-
             FormFieldType::Date => '2026-06-22',
             FormFieldType::Radio, FormFieldType::Select => 'a',
             FormFieldType::Checkbox => ['a'],
+            FormFieldType::File => \Illuminate\Http\UploadedFile::fake()->create('test.txt', 10, 'text/plain'),
         };
     }
 
@@ -139,7 +140,7 @@ it('runs the full critical flow end to end (Full critical flow completes; Field-
     expect($persisted)->toHaveCount(1)
         ->and($persisted->first()->submitted_at)->not->toBeNull()
         ->and($persisted->first()->metadata)->toBeArray()
-        ->and(ResponseValue::whereIn('response_id', $persisted->pluck('id'))->count())->toBe(8);
+        ->and(ResponseValue::whereIn('response_id', $persisted->pluck('id'))->count())->toBe(9);
 
     // 8. The creator sees the response in the admin ResponsesRelationManager.
     $row = $persisted->first();

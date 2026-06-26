@@ -12,7 +12,7 @@ use Livewire\Livewire;
 | Fase 5 — Field-Type Render Coverage + ARIA + submit loading
 |--------------------------------------------------------------------------
 | Coverage matrix:
-| - Field-Type Render Coverage (8/8)  -> one it() per FormFieldType enum case
+| - Field-Type Render Coverage (9/9)  -> one it() per FormFieldType enum case
 | - Error is associated and announced  -> aria-invalid + aria-describedby + role=alert
 | - Submit disabled while in flight     -> wire:loading.attr="disabled" + wire:target
 |

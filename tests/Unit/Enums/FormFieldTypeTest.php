@@ -2,9 +2,9 @@
 
 use App\Enums\FormFieldType;
 
-it('defines exactly the eight MVP field types as a backed string enum', function () {
+it('defines exactly the nine field types as a backed string enum', function () {
     expect(FormFieldType::cases())
-        ->toHaveCount(8)
+        ->toHaveCount(9)
         ->each->toBeInstanceOf(FormFieldType::class);
 });
 

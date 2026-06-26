@@ -46,9 +46,14 @@ class Form extends Model
 
     /**
      * Create a version snapshot of the current form state.
+     * Silently skips if the form_versions table does not exist (e.g. during migrations).
      */
-    public function createVersion(?string $changeSummary = null): FormVersion
+    public function createVersion(?string $changeSummary = null): ?FormVersion
     {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('form_versions')) {
+            return null;
+        }
+
         $versionNumber = ($this->versions()->max('version_number') ?? 0) + 1;
 
         $snapshot = [
