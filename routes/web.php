@@ -6,6 +6,13 @@ use App\Http\Controllers\SocialiteController;
 use App\Livewire\Public\PublicForm;
 use Illuminate\Support\Facades\Route;
 
+// Login redirect — Laravel's `auth` middleware redirects to `route('login')`
+// when an unauthenticated user hits a protected route. Filament owns the
+// actual login at `filament.admin.auth.login`, so this catch-all simply
+// forwards the visitor there.
+Route::get('/login', fn () => redirect()->route('filament.admin.auth.login'))
+    ->name('login');
+
 // Social login — open to unauthenticated visitors.
 Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])
     ->name('socialite.redirect');
