@@ -12,6 +12,7 @@ use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
 use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager;
+use App\Mail\FormShareMail;
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormFieldTranslation;
@@ -42,6 +43,8 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Maatwebsite\Excel\Facades\Excel;
 
 use function Livewire\store;
@@ -758,6 +761,97 @@ class FormResource extends Resource
                 $action->getLivewire()->skipRender();
 
                 return null;
+            });
+    }
+
+    /**
+     * Reusable "share via email" action: opens a modal where the creator
+     * enters one or more recipient email addresses and an optional personal
+     * message. On submit, each recipient receives a FormShareMail with the
+     * form link and the creator's message.
+     *
+     * Rate-limited to 10 emails per minute per creator to prevent abuse.
+     */
+    public static function shareViaEmailAction(): Action
+    {
+        return Action::make('shareViaEmail')
+            ->label('Share via Email')
+            ->icon('heroicon-o-envelope')
+            ->color('primary')
+            ->authorize('update')
+            ->modalHeading('Share Form via Email')
+            ->modalDescription('Send a personalized email with a link to this form.')
+            ->modalSubmitActionLabel('Send')
+            ->form([
+                Textarea::make('emails')
+                    ->label('Recipient emails')
+                    ->placeholder('alice@example.com, bob@example.com')
+                    ->helperText('Enter one or more email addresses, separated by commas.')
+                    ->required()
+                    ->rows(3)
+                    ->columnSpanFull()
+                    ->rules([
+                        'required',
+                        function () {
+                            return function (string $attribute, mixed $value, \Closure $fail): void {
+                                if (empty(trim($value))) {
+                                    $fail('Please enter at least one email address.');
+
+                                    return;
+                                }
+
+                                $emails = array_map('trim', explode(',', $value));
+                                $emails = array_filter($emails);
+
+                                if (empty($emails)) {
+                                    $fail('Please enter at least one email address.');
+
+                                    return;
+                                }
+
+                                foreach ($emails as $email) {
+                                    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                                        $fail("The email address \"{$email}\" is not valid.");
+                                    }
+                                }
+                            };
+                        },
+                    ]),
+                Textarea::make('message')
+                    ->label('Personal message (optional)')
+                    ->placeholder('Please fill out this form at your earliest convenience.')
+                    ->nullable()
+                    ->rows(3)
+                    ->columnSpanFull(),
+            ])
+            ->action(function (Form $record, array $data): void {
+                $creator = auth()->user();
+                $rateLimitKey = "form-share:{$creator->id}";
+
+                // Rate limit: 10 emails per minute
+                if (RateLimiter::tooManyAttempts($rateLimitKey, 10)) {
+                    Notification::make()
+                        ->danger()
+                        ->title('Rate limit exceeded')
+                        ->body('You can only send 10 share emails per minute. Please try again shortly.')
+                        ->send();
+
+                    return;
+                }
+
+                $emails = array_map('trim', explode(',', $data['emails']));
+                $emails = array_filter($emails);
+
+                foreach ($emails as $email) {
+                    RateLimiter::hit($rateLimitKey, 60);
+                    Mail::to($email)->send(new FormShareMail($record, $email, $data['message'] ?? null));
+                }
+
+                Notification::make()
+                    ->success()
+                    ->title('Emails sent')
+                    ->body(count($emails) . ' invitation(s) sent successfully.')
+                    ->send();
             });
     }
 

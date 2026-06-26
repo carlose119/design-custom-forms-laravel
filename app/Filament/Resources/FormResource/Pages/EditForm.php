@@ -17,6 +17,7 @@ class EditForm extends EditRecord
     {
         return [
             FormResource::previewAction(),
+            FormResource::shareViaEmailAction(),
             FormResource::embedAction(),
             FormResource::qrCodeAction(),
             FormResource::apiTokenAction(),
