@@ -276,6 +276,11 @@ class FormResource extends Resource
                             ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
 
                         // ── Conditional Logic ──
+                        // NOTE: $get() inside a Repeater item cannot traverse
+                        // nested JSON state for existing records (Filament v5
+                        // limitation with CanEntangleWithSingularRelationships).
+                        // All fields are always visible; the public form's
+                        // evaluateConditions() checks the `enabled` flag.
                         Placeholder::make('_conditional_header')
                             ->label('Conditional Logic')
                             ->content('Show or hide this field based on other field values.')
@@ -291,7 +296,7 @@ class FormResource extends Resource
                                 'hide' => 'Hide this field when…',
                             ])
                             ->default('show')
-                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->nullable()
                             ->columnSpan(1),
                         Select::make('conditional_rules.rules.0.field_id')
                             ->label('Source field')
@@ -307,8 +312,7 @@ class FormResource extends Resource
                                 return $options;
                             })
                             ->searchable()
-                            ->required()
-                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->nullable()
                             ->columnSpan(1),
                         Select::make('conditional_rules.rules.0.operator')
                             ->label('Operator')
@@ -318,13 +322,11 @@ class FormResource extends Resource
                                 'contains' => 'Contains',
                             ])
                             ->default('equals')
-                            ->required()
-                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->nullable()
                             ->columnSpan(1),
                         TextInput::make('conditional_rules.rules.0.value')
                             ->label('Value')
-                            ->required()
-                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->nullable()
                             ->columnSpan(1),
                     ]),
 
