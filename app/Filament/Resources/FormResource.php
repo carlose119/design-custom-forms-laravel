@@ -28,6 +28,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -35,7 +36,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -220,107 +220,112 @@ class FormResource extends Resource
                             ->visible(fn (Get $get): bool => self::isFileType($get('type')))
                             ->columnSpan(1),
 
-                        Fieldset::make('Validation')
-                            ->label('Validation — Optional rules enforced on the public form')
-                            ->columns(2)
-                            ->columnSpanFull()
-                            ->schema([
-                                TextInput::make('validation_rules.min_length')
-                                    ->label('Min length')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->nullable()
-                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
-                                TextInput::make('validation_rules.max_length')
-                                    ->label('Max length')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->nullable()
-                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
-                                TextInput::make('validation_rules.pattern')
-                                    ->label('Pattern (regex)')
-                                    ->maxLength(255)
-                                    ->helperText('Stored raw; wrapped with /…/ at rule-construction.')
-                                    ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type')))
-                                    ->rule(function (Get $get) {
-                                        $pattern = $get('validation_rules.pattern');
+                        // ── Validation (flat — Section/Fieldset inside Repeater
+                        // causes state-scope issues due to
+                        // EntanglesStateWithSingularRelationship trait) ──
+                        Placeholder::make('_validation_header')
+                            ->label('Validation')
+                            ->content('Optional rules enforced on the public form.')
+                            ->columnSpanFull(),
+                        TextInput::make('validation_rules.min_length')
+                            ->label('Min length')
+                            ->numeric()
+                            ->minValue(0)
+                            ->nullable()
+                            ->columnSpan(1)
+                            ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
+                        TextInput::make('validation_rules.max_length')
+                            ->label('Max length')
+                            ->numeric()
+                            ->minValue(0)
+                            ->nullable()
+                            ->columnSpan(1)
+                            ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type'))),
+                        TextInput::make('validation_rules.pattern')
+                            ->label('Pattern (regex)')
+                            ->maxLength(255)
+                            ->helperText('Stored raw; wrapped with /…/ at rule-construction.')
+                            ->columnSpan(1)
+                            ->visible(fn (Get $get): bool => self::supportsTextOverlay($get('type')))
+                            ->rule(function (Get $get) {
+                                $pattern = $get('validation_rules.pattern');
 
-                                        if ($pattern === null || $pattern === '') {
-                                            return [];
-                                        }
+                                if ($pattern === null || $pattern === '') {
+                                    return [];
+                                }
 
-                                        if (@preg_match('/'.$pattern.'/', '') === false) {
-                                            return function (string $attribute, mixed $value, \Closure $fail): void {
-                                                $fail('The pattern is not a valid regular expression.');
-                                            };
-                                        }
+                                if (@preg_match('/'.$pattern.'/', '') === false) {
+                                    return function (string $attribute, mixed $value, \Closure $fail): void {
+                                        $fail('The pattern is not a valid regular expression.');
+                                    };
+                                }
 
-                                        return [];
-                                    }),
-                                TextInput::make('validation_rules.min_value')
-                                    ->label('Min value')
-                                    ->numeric()
-                                    ->nullable()
-                                    ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
-                                TextInput::make('validation_rules.max_value')
-                                    ->label('Max value')
-                                    ->numeric()
-                                    ->nullable()
-                                    ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
-                            ]),
+                                return [];
+                            }),
+                        TextInput::make('validation_rules.min_value')
+                            ->label('Min value')
+                            ->numeric()
+                            ->nullable()
+                            ->columnSpan(1)
+                            ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
+                        TextInput::make('validation_rules.max_value')
+                            ->label('Max value')
+                            ->numeric()
+                            ->nullable()
+                            ->columnSpan(1)
+                            ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
 
-                        Fieldset::make('Conditional Logic')
-                            ->label('Conditional Logic — Show or hide this field based on other field values')
-                            ->columns(2)
-                            ->columnSpanFull()
-                            ->schema([
-                                Toggle::make('conditional_rules.enabled')
-                                    ->label('Enable conditional logic')
-                                    ->default(false)
-                                    ->columnSpan(2),
-                                Select::make('conditional_rules.action')
-                                    ->label('Action')
-                                    ->options([
-                                        'show' => 'Show this field when…',
-                                        'hide' => 'Hide this field when…',
-                                    ])
-                                    ->default('show')
-                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
-                                    ->columnSpan(1),
-                                Select::make('conditional_rules.rules.0.field_id')
-                                    ->label('Source field')
-                                    ->options(function (Get $get) {
-                                        $fields = $get('../../fields') ?? [];
-                                        $options = [];
-                                        foreach ($fields as $index => $fieldData) {
-                                            $id = $fieldData['id'] ?? $index;
-                                            $label = $fieldData['label'] ?? "Field #{$id}";
-                                            $options[$id] = $label;
-                                        }
+                        // ── Conditional Logic ──
+                        Placeholder::make('_conditional_header')
+                            ->label('Conditional Logic')
+                            ->content('Show or hide this field based on other field values.')
+                            ->columnSpanFull(),
+                        Toggle::make('conditional_rules.enabled')
+                            ->label('Enable conditional logic')
+                            ->default(false)
+                            ->columnSpan(2),
+                        Select::make('conditional_rules.action')
+                            ->label('Action')
+                            ->options([
+                                'show' => 'Show this field when…',
+                                'hide' => 'Hide this field when…',
+                            ])
+                            ->default('show')
+                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->columnSpan(1),
+                        Select::make('conditional_rules.rules.0.field_id')
+                            ->label('Source field')
+                            ->options(function (Get $get) {
+                                $fields = $get('../../fields') ?? [];
+                                $options = [];
+                                foreach ($fields as $index => $fieldData) {
+                                    $id = $fieldData['id'] ?? $index;
+                                    $label = $fieldData['label'] ?? "Field #{$id}";
+                                    $options[$id] = $label;
+                                }
 
-                                        return $options;
-                                    })
-                                    ->searchable()
-                                    ->required()
-                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
-                                    ->columnSpan(1),
-                                Select::make('conditional_rules.rules.0.operator')
-                                    ->label('Operator')
-                                    ->options([
-                                        'equals' => 'Equals',
-                                        'not_equals' => 'Not equals',
-                                        'contains' => 'Contains',
-                                    ])
-                                    ->default('equals')
-                                    ->required()
-                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
-                                    ->columnSpan(1),
-                                TextInput::make('conditional_rules.rules.0.value')
-                                    ->label('Value')
-                                    ->required()
-                                    ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
-                                    ->columnSpan(1),
-                            ]),
+                                return $options;
+                            })
+                            ->searchable()
+                            ->required()
+                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->columnSpan(1),
+                        Select::make('conditional_rules.rules.0.operator')
+                            ->label('Operator')
+                            ->options([
+                                'equals' => 'Equals',
+                                'not_equals' => 'Not equals',
+                                'contains' => 'Contains',
+                            ])
+                            ->default('equals')
+                            ->required()
+                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->columnSpan(1),
+                        TextInput::make('conditional_rules.rules.0.value')
+                            ->label('Value')
+                            ->required()
+                            ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
+                            ->columnSpan(1),
                     ]),
 
                 Section::make('Translations')
