@@ -35,6 +35,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -219,11 +220,9 @@ class FormResource extends Resource
                             ->visible(fn (Get $get): bool => self::isFileType($get('type')))
                             ->columnSpan(1),
 
-                        Section::make('Validation')
-                            ->description('Optional rules enforced on the public form.')
+                        Fieldset::make('Validation')
+                            ->label('Validation — Optional rules enforced on the public form')
                             ->columns(2)
-                            ->collapsible()
-                            ->compact()
                             ->columnSpanFull()
                             ->schema([
                                 TextInput::make('validation_rules.min_length')
@@ -270,11 +269,9 @@ class FormResource extends Resource
                                     ->visible(fn (Get $get): bool => self::isNumberType($get('type'))),
                             ]),
 
-                        Section::make('Conditional Logic')
-                            ->description('Show or hide this field based on other field values.')
+                        Fieldset::make('Conditional Logic')
+                            ->label('Conditional Logic — Show or hide this field based on other field values')
                             ->columns(2)
-                            ->collapsible()
-                            ->compact()
                             ->columnSpanFull()
                             ->schema([
                                 Toggle::make('conditional_rules.enabled')
