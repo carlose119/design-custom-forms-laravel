@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -23,6 +24,8 @@ class Form extends Model
     /**
      * Auto-generate a unique 20-char slug on create (RNF-14) and retry on
      * collision until the unique constraint is satisfied.
+     *
+     * V4: Auto-create version snapshots on create and update.
      */
     protected static function booted(): void
     {
@@ -31,6 +34,57 @@ class Form extends Model
                 $form->slug = $form->generateUniqueSlug();
             }
         });
+
+        static::created(function (Form $form) {
+            $form->createVersion();
+        });
+
+        static::updated(function (Form $form) {
+            $form->createVersion();
+        });
+    }
+
+    /**
+     * Create a version snapshot of the current form state.
+     */
+    public function createVersion(?string $changeSummary = null): FormVersion
+    {
+        $versionNumber = ($this->versions()->max('version_number') ?? 0) + 1;
+
+        $snapshot = [
+            'title' => $this->title,
+            'description' => $this->description,
+            'status' => $this->status?->value,
+            'notify_on_response' => $this->notify_on_response,
+            'single_response' => $this->single_response,
+            'closure_message' => $this->closure_message,
+            'opens_at' => $this->opens_at?->toDateTimeString(),
+            'closes_at' => $this->closes_at?->toDateTimeString(),
+            'max_responses' => $this->max_responses,
+            'brand_primary_color' => $this->brand_primary_color,
+            'brand_background_color' => $this->brand_background_color,
+            'brand_logo_url' => $this->brand_logo_url,
+            'fields' => $this->fields()->get()->map(fn (FormField $field) => [
+                'type' => $field->type->value,
+                'label' => $field->label,
+                'key' => $field->key,
+                'help_text' => $field->help_text,
+                'is_required' => $field->is_required,
+                'options' => $field->options,
+                'sort_order' => $field->sort_order,
+                'validation_rules' => $field->validation_rules,
+                'conditional_rules' => $field->conditional_rules,
+                'allowed_mimes' => $field->allowed_mimes,
+                'max_file_size' => $field->max_file_size,
+            ])->toArray(),
+        ];
+
+        return $this->versions()->create([
+            'version_number' => $versionNumber,
+            'snapshot' => $snapshot,
+            'change_summary' => $changeSummary,
+            'created_by' => Auth::id() ?? $this->user_id,
+        ]);
     }
 
     /**
@@ -63,6 +117,22 @@ class Form extends Model
     public function webhooks(): HasMany
     {
         return $this->hasMany(Webhook::class);
+    }
+
+    /**
+     * The translations for this form (V4 — multi-language).
+     */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(FormTranslation::class);
+    }
+
+    /**
+     * The version history for this form (V4 — versioning).
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(FormVersion::class)->orderByDesc('version_number');
     }
 
     /**

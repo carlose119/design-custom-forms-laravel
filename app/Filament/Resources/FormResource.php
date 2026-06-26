@@ -11,6 +11,7 @@ use App\Filament\Resources\FormResource\Pages\CreateForm;
 use App\Filament\Resources\FormResource\Pages\EditForm;
 use App\Filament\Resources\FormResource\Pages\ListForms;
 use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManager;
+use App\Filament\Resources\FormResource\RelationManagers\VersionHistoryRelationManager;
 use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager;
 use App\Mail\FormShareMail;
 use App\Models\Form;
@@ -403,6 +404,7 @@ class FormResource extends Resource
         return [
             ResponsesRelationManager::class,
             WebhooksRelationManager::class,
+            VersionHistoryRelationManager::class,
         ];
     }
 
