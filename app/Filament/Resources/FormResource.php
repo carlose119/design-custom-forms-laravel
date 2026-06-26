@@ -14,7 +14,9 @@ use App\Filament\Resources\FormResource\RelationManagers\ResponsesRelationManage
 use App\Filament\Resources\FormResource\RelationManagers\WebhooksRelationManager;
 use App\Models\Form;
 use App\Models\FormField;
+use App\Models\FormFieldTranslation;
 use App\Models\FormTemplate;
+use App\Models\FormTranslation;
 use App\Models\User;
 use App\Services\QrCodeGenerator;
 use BackedEnum;
@@ -317,6 +319,31 @@ class FormResource extends Resource
                                     ->required()
                                     ->visible(fn (Get $get): bool => (bool) ($get('conditional_rules.enabled') ?? false))
                                     ->columnSpan(1),
+                            ]),
+                    ]),
+
+                Section::make('Translations')
+                    ->description('Add translations for other languages. The default language (Spanish) uses the main form fields above.')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->schema([
+                        Repeater::make('translations')
+                            ->relationship()
+                            ->columns(2)
+                            ->schema([
+                                Select::make('locale')
+                                    ->options(['en' => 'English', 'pt' => 'Portuguese'])
+                                    ->required()
+                                    ->columnSpan(1),
+                                TextInput::make('title')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->columnSpan(1),
+                                Textarea::make('description')
+                                    ->maxLength(65535)
+                                    ->nullable()
+                                    ->columnSpan(2),
                             ]),
                     ]),
             ]);

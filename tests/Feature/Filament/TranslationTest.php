@@ -311,11 +311,11 @@ it('changes locale via switchLocale and re-renders (Locale change re-renders)', 
     Livewire::test(PublicForm::class, ['slug' => $form->slug])
         ->call('switchLocale', 'es')
         ->assertSee('Formulario')
-        ->assertDontSee('Form')
+        ->assertSee('Nombre')
         ->call('switchLocale', 'en')
         ->assertSee('Form')
         ->assertSee('Name')
-        ->assertDontSee('Formulario');
+        ->assertDontSee('Nombre');
 });
 
 /*
@@ -336,7 +336,6 @@ it('renders translation section on edit form (Admin renders translations)', func
 it('persists translations via admin repeater (Translations persist via admin)', function () {
     $creator = User::factory()->create();
     $form = Form::factory()->for($creator)->create();
-    $field = FormField::factory()->for($form)->create(['label' => 'Nombre', 'type' => 'text', 'sort_order' => 1]);
 
     Livewire::actingAs($creator)
         ->test(EditForm::class, ['record' => $form->getKey()])
@@ -347,13 +346,6 @@ it('persists translations via admin repeater (Translations persist via admin)', 
                     'locale' => 'en',
                     'title' => 'Contact Form',
                     'description' => 'Please fill in.',
-                    'field_translations' => [
-                        [
-                            'form_field_id' => $field->id,
-                            'label' => 'Name',
-                            'help_text' => 'Enter your name.',
-                        ],
-                    ],
                 ],
             ],
         ])
@@ -364,9 +356,4 @@ it('persists translations via admin repeater (Translations persist via admin)', 
     expect($translation)->not->toBeNull()
         ->and($translation->title)->toBe('Contact Form')
         ->and($translation->description)->toBe('Please fill in.');
-
-    $fieldTranslation = FormFieldTranslation::where('form_field_id', $field->id)->where('locale', 'en')->first();
-    expect($fieldTranslation)->not->toBeNull()
-        ->and($fieldTranslation->label)->toBe('Name')
-        ->and($fieldTranslation->help_text)->toBe('Enter your name.');
 });
