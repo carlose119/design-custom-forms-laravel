@@ -674,6 +674,26 @@ class FormResource extends Resource
     }
 
     /**
+     * Whether the given field type requires options (Radio, Checkbox, Select).
+     */
+    public static function isChoiceType(string|FormFieldType|null $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        $type = $value instanceof FormFieldType
+            ? $value
+            : FormFieldType::tryFrom($value);
+
+        return in_array($type, [
+            FormFieldType::Radio,
+            FormFieldType::Checkbox,
+            FormFieldType::Select,
+        ], true);
+    }
+
+    /**
      * Reusable export action: triggers a synchronous .xlsx download of the
      * form's responses via {@see ResponseExport}. Authorized by the `view`
      * ability so the cross-creator cascade (RNF-13) is reused — non-owners

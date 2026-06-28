@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\FormResource\Pages;
 
 use App\Filament\Resources\FormResource;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\EditRecord;
@@ -17,12 +18,14 @@ class EditForm extends EditRecord
     {
         return [
             FormResource::previewAction(),
-            FormResource::shareViaEmailAction(),
-            FormResource::embedAction(),
-            FormResource::qrCodeAction(),
-            FormResource::apiTokenAction(),
-            FormResource::exportResponsesAction(),
-            FormResource::exportCsvAction(),
+            ActionGroup::make([
+                FormResource::shareViaEmailAction(),
+                FormResource::embedAction(),
+                FormResource::qrCodeAction(),
+                FormResource::apiTokenAction(),
+                FormResource::exportResponsesAction(),
+                FormResource::exportCsvAction(),
+            ])->label('More')->icon('heroicon-m-ellipsis-vertical'),
             FormResource::publishAction(),
             FormResource::pauseAction(),
             FormResource::closeAction(),

@@ -113,7 +113,7 @@ it('deletes a field by removing it from the repeater (Delete)', function () {
         ->and($form->fresh()->fields->first()->id)->toBe($keep->id);
 });
 
-it('shows the options editor for a choice field (Visible for select)', function () {
+it('shows the options editor for a choice field (Always visible in repeater)', function () {
     $creator = User::factory()->create();
 
     Livewire::actingAs($creator)
@@ -127,18 +127,18 @@ it('shows the options editor for a choice field (Visible for select)', function 
         ->assertFormFieldVisible('fields.0.options');
 });
 
-it('always shows the options editor (Filament v5 Repeater limitation)', function () {
+it('shows the options editor for non-choice fields (Always visible in repeater)', function () {
     $creator = User::factory()->create();
 
     Livewire::actingAs($creator)
         ->test(CreateForm::class)
         ->fillForm([
-            'title' => 'Options always visible',
+            'title' => 'Options visible for text too',
             'fields' => [
                 ['type' => 'text', 'label' => 'Plain', 'is_required' => false],
             ],
         ])
-        ->assertFormFieldIsVisible('fields.0.options');
+        ->assertFormFieldVisible('fields.0.options');
 });
 
 /*
