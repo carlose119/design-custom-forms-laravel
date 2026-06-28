@@ -171,11 +171,11 @@ it('shows allowed_mimes and max_file_size in admin Repeater for file type', func
         ->assertSee('max_file_size');
 });
 
-it('returns filename for file type in ResponseValueFormatter', function () {
+it('returns file URL for file type in ResponseValueFormatter', function () {
     $filePath = 'uploads/forms/1/1/document.pdf';
     $result = ResponseValueFormatter::format(FormFieldType::File, $filePath);
 
-    expect($result)->toBe('document.pdf');
+    expect($result)->toBe('/storage/uploads/forms/1/1/document.pdf');
 });
 
 it('returns "File uploaded" for null file value', function () {

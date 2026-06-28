@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FormResource\RelationManagers;
 
+use App\Enums\FormFieldType;
 use App\Filament\Resources\FormResource;
 use App\Models\Response;
 use App\Models\ResponseValue;
@@ -142,6 +143,7 @@ class ResponsesRelationManager extends RelationManager
                                 TextEntry::make('formField.label')
                                     ->label('Field'),
                                 TextEntry::make('value')
+                                    ->html()
                                     ->formatStateUsing(function (mixed $state, ResponseValue $record): string {
                                         $field = $record->formField;
 
@@ -149,11 +151,17 @@ class ResponsesRelationManager extends RelationManager
                                             return '';
                                         }
 
-                                        return ResponseValueFormatter::format(
+                                        $formatted = ResponseValueFormatter::format(
                                             $field->type,
                                             $state,
                                             $field->options ?? [],
                                         );
+
+                                        if ($field->type === FormFieldType::File && $formatted !== '') {
+                                            return '<a href="' . $formatted . '" target="_blank" rel="noopener" class="text-primary-600 underline">' . $formatted . '</a>';
+                                        }
+
+                                        return $formatted;
                                     }),
                             ]),
                         KeyValueEntry::make('metadata')

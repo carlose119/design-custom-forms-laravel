@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\FormFieldType;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Single source of truth for rendering a stored response value into a
@@ -34,7 +35,7 @@ final class ResponseValueFormatter
             FormFieldType::Radio, FormFieldType::Select => is_string($value) && array_key_exists($value, $options)
                 ? (string) $options[$value]
                 : (string) $value,
-            FormFieldType::File => is_string($value) ? basename($value) : 'File uploaded',
+            FormFieldType::File => is_string($value) ? Storage::url($value) : 'File uploaded',
             default => is_array($value)
                 ? implode(', ', array_map(static fn ($v): string => (string) $v, $value))
                 : (string) $value,
