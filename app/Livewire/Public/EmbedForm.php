@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
-use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -26,7 +25,6 @@ use Livewire\WithFileUploads;
  * Uses the same brand colors, translations, and conditional logic as
  * PublicForm with full visual parity.
  */
-#[Layout('layouts.embed')]
 class EmbedForm extends Component
 {
     use WithFileUploads;
@@ -84,6 +82,7 @@ class EmbedForm extends Component
 
         $this->refreshAvailabilityState();
         $this->initFieldVisibility();
+        $this->initCheckboxDefaults();
         $this->checkSingleResponse();
     }
 
@@ -198,6 +197,24 @@ class EmbedForm extends Component
 
         foreach ($this->form->fields as $field) {
             $this->fieldVisibility[(string) $field->id] = true;
+        }
+    }
+
+    /**
+     * Initialize checkbox fields as empty arrays so Livewire treats
+     * wire:model bindings as array from the first render.
+     */
+    private function initCheckboxDefaults(): void
+    {
+        if ($this->form === null) {
+            return;
+        }
+
+        foreach ($this->form->fields as $field) {
+            $key = "field_{$field->id}";
+            if ($field->type === FormFieldType::Checkbox && ! isset($this->data[$key])) {
+                $this->data[$key] = [];
+            }
         }
     }
 

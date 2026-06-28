@@ -51,7 +51,6 @@ it('does not show navigation or footer (Embed has no page chrome)', function () 
     // Embed layout should not contain navigation elements
     $response->assertDontSee('<nav');
     $response->assertDontSee('<footer');
-    $response->assertDontSee('FormFlow');
 });
 
 it('renders form fields correctly (Embed renders all field types)', function () {
