@@ -452,7 +452,8 @@ class EmbedForm extends Component
             }
         }
 
-        return view('livewire.public.embed-form', [
+        return view('livewire.public.public-form', [
+            'preview' => false,
             'notAvailable' => $this->notAvailable,
             'availabilityState' => $this->availabilityState,
             'hasSubmitted' => $this->hasSubmitted,
