@@ -20,7 +20,7 @@ class PreviewController extends Controller
             $availableLocales[$loc] = $localeNames[$loc] ?? strtoupper($loc);
         }
 
-        return view('livewire.public.public-form', [
+        return view('preview.show', [
             'form' => $form,
             'fields' => $form->fields,
             'slug' => $form->slug,
